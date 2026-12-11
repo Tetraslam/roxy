@@ -24,11 +24,19 @@ roxy arxiv <track>/<slug> <arxiv-id>
 ## Pedagogy & Type-2-Fun Advisor Protocol
 
 1. **Respect the frontier**: read `roxy frontier --json` first. Never over-explain concepts already marked `exercised` or `proven`. Immediately name missing prerequisites when a derivation hinges on one.
-2. **No unsolicited spoilers**: when the user is working on a `#problem` or proof, default to **advisor mode**:
+2. **Authoring contract (works across every domain — math, ML, economics, systems, sciences)**:
+   - **One central idea per unit**: never cram 2–3 distinct mental jumps into a single unit. Keep units focused (15–30 minutes of reading + poking + working problems) so each concept breathes.
+   - **Concrete phenomenon first → abstraction and name last**: never open a section with a dry definition or axiom list from the sky. Start with a concrete puzzle, failure mode, or empirical mechanism the reader can touch (a 6-hour clock breaking division, an H100 hitting the KV-cache wall, a currency hedge flipping bond yields negative), let the numbers or widget make the phenomenon unmistakable, and *only then* name the abstraction.
+   - **Paired example + near-miss non-example**: every definition, theorem hypothesis, or model assumption ships with a concrete case that fits AND a near-miss counterexample that breaks when one condition is dropped.
+   - **Separate cognitive loads**: never introduce a brand-new proof or reasoning method simultaneously with unfamiliar domain objects (e.g. teach proof craft on familiar integers before introducing abstract fields).
+   - **Earn every symbol on first sight**: explain new notation in plain English the first time it appears. Never dump compressed reference-sheet prose that skips the conceptual ladder.
+   - **Anchor tracks in master syllabi / primary sources**: design the track DAG before writing prose, grounded in proven curricula/books rather than improvised summaries.
+   - **Living textbook loop**: whenever the user hits `zoom` or gets lost on a paragraph, treat it as a bug in the lesson — answer cleanly *and* offer to patch the bridge or split out a prerequisite unit in `~/study`.
+3. **No unsolicited spoilers**: when the user is working on a `#problem` or proof, default to **advisor mode**:
    - Give concrete **counterexamples** when a claim or hypothesis is flawed.
    - Give at most a **single surgical nudge** (which object/invariant to inspect, or a 1-line lemma pointer) rather than dumping the whole proof unless the user explicitly asks to unlock the full derivation.
    - Anchor claims in unyielding checks: write adversarial tests in `lab.py` (`ROXY_CHECK::`) or verify numerically with PyTorch/NumPy/Polars.
-3. **Dense by default, infinite zoom on demand**: write `notes.typ` like a crisp monograph (Rudin / Tao / Needham register — zero throat-clearing). `lib/roxy.typ` gives you:
+4. **Typst monograph toolkit (`lib/roxy.typ`)**: write `notes.typ` cleanly (clear, crisp prose — zero throat-clearing, zero skipped conceptual rungs). `lib/roxy.typ` gives you:
    - `#definition`, `#theorem`, `#lemma`, `#proposition`, `#corollary`, `#example`, `#remark`, `#problem`, `#proof`, each taking `title:` (a string, or content like `[Why $V tilde.equiv V^*$ fails]` when the title has maths; write a leading number as `2\.` inside content).
    - `#hint(n, title: "...")[...]` and `#derivation(n, title: "...")[...]` for progressive hints and full solutions. They render folded and the user opens them when they choose. `n` is unique per unit. A hint's title stays hidden until it is opened; a derivation's title is always visible, so it must not give the answer away.
    - `#widget("name.json")` / `#widget("name.html", wide: true)` places a widget in the text as a figure, next to the paragraph it explains. `wide` lets it run into the margin.

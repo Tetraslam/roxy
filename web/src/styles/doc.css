@@ -184,6 +184,17 @@
   margin: 0.35rem 0 0;
 }
 
+.doc .rx-qed-line {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.35em 0 0;
+}
+.rx-qed {
+  color: var(--ink-3);
+  font-size: 0.78em;
+  line-height: 1;
+}
+
 /* ---- environments: run-in heads, no boxes ---- */
 
 .rx-env {
