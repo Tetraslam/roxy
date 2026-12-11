@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/components/CodeEditor.tsx","./src/components/FreeformWidget.tsx","./src/components/FrontierGraphView.tsx","./src/components/StructuredWidget.tsx","./src/components/UnitStudio.tsx"],"version":"5.9.3"}

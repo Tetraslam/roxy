@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -d web ] && command -v pnpm >/dev/null 2>&1; then
+  (cd web && pnpm run check && pnpm run build)
+fi
+
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo check -p roxy-daemon --no-default-features
+cargo test --workspace
