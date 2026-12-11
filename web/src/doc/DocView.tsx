@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import type { RenderHtml, WidgetRef } from "../lib/api"
+import type { HandoffMode, RenderHtml, WidgetRef } from "../lib/api"
 import { reportFocus, toggleFold, useOpenFolds } from "../lib/session"
+import { ask } from "../ui/actions"
 import { WidgetFigure } from "../widgets/WidgetFigure"
 import { morph, syncFolds } from "./morph"
+import { ProblemWork } from "./ProblemWork"
 
 export type Section = { id: string; text: string; level: number }
 
@@ -11,19 +13,25 @@ type Props = {
   unitId: string
   doc: RenderHtml
   widgets: WidgetRef[]
+  attempts: Record<string, string>
   labData: Record<string, unknown>
   onSections: (sections: Section[]) => void
   onOpenWidget: (name: string) => void
 }
 
-type Mount = { key: string; el: HTMLElement; name: string }
+type WidgetMount = { key: string; el: HTMLElement; name: string }
+type ProblemMount = { key: string; el: HTMLElement; index: number; title: string }
 const mountKeys = new WeakMap<HTMLElement, string>()
 let mountSeq = 0
 
-/** The compiled monograph, with its folds and inline widgets brought to life. */
-export function DocView({ unitId, doc, widgets, labData, onSections, onOpenWidget }: Props) {
+type SelBar = { x: number; y: number; text: string }
+
+/** The compiled monograph, with its folds, inline widgets, problem scratchpads, and selection ask-bar brought to life. */
+export function DocView({ unitId, doc, widgets, attempts, labData, onSections, onOpenWidget }: Props) {
   const root = useRef<HTMLElement | null>(null)
-  const [mounts, setMounts] = useState<Mount[]>([])
+  const [mounts, setMounts] = useState<WidgetMount[]>([])
+  const [probMounts, setProbMounts] = useState<ProblemMount[]>([])
+  const [selBar, setSelBar] = useState<SelBar | null>(null)
   const open = useOpenFolds(unitId)
   const openKey = open.join(",")
   const lastHtml = useRef<string | null>(null)
@@ -50,6 +58,26 @@ export function DocView({ unitId, doc, widgets, labData, onSections, onOpenWidge
       }),
     )
 
+    // Attach an inline scratchpad mount inside every `#problem` environment.
+    const problems = Array.from(el.querySelectorAll<HTMLElement>('section.rx-env[data-kind="problem"]'))
+    const pMounts: ProblemMount[] = problems.map((sec, idx) => {
+      let slot = sec.querySelector<HTMLElement>(":scope > .rx-prob-slot")
+      if (!slot) {
+        slot = document.createElement("div")
+        slot.className = "rx-prob-slot"
+        sec.appendChild(slot)
+      }
+      let key = mountKeys.get(slot)
+      if (!key) {
+        key = `p${++mountSeq}`
+        mountKeys.set(slot, key)
+      }
+      const titleEl = sec.querySelector(".rx-title")
+      const title = (titleEl?.textContent ?? `Problem ${idx + 1}`).trim()
+      return { key, el: slot, index: idx + 1, title }
+    })
+    setProbMounts(pMounts)
+
     const sections = Array.from(el.querySelectorAll<HTMLElement>(":scope > h2, :scope > h3")).map((h, i) => {
       if (!h.id) h.id = `sec-${i + 1}`
       return { id: h.id, text: h.textContent ?? "", level: h.tagName === "H2" ? 2 : 3 }
@@ -63,16 +91,54 @@ export function DocView({ unitId, doc, widgets, labData, onSections, onOpenWidge
     reportFocus({ revealed_folds: open })
   }, [openKey])
 
-  // Remember what is selected in the text, so a handoff can quote it.
+  // Track highlighted text inside the monograph for instant one-click OpenCode ask/zoom/challenge.
   useEffect(() => {
-    const onSelect = () => {
+    const updateSelection = () => {
       const sel = document.getSelection()
-      if (!sel || !root.current || !sel.anchorNode || !root.current.contains(sel.anchorNode)) return
-      reportFocus({ selection: sel.isCollapsed ? undefined : sel.toString().trim().slice(0, 4000) })
+      if (
+        !sel ||
+        sel.isCollapsed ||
+        !root.current ||
+        !sel.anchorNode ||
+        !root.current.contains(sel.anchorNode)
+      ) {
+        reportFocus({ selection: undefined })
+        setSelBar(null)
+        return
+      }
+      // Don't show the monograph selection bar while selecting inside a problem textarea.
+      const anchorEl = sel.anchorNode instanceof HTMLElement ? sel.anchorNode : sel.anchorNode.parentElement
+      if (anchorEl?.closest("textarea, input, .prob-work")) {
+        setSelBar(null)
+        return
+      }
+      const text = sel.toString().trim().slice(0, 4000)
+      if (text.length < 3) {
+        reportFocus({ selection: undefined })
+        setSelBar(null)
+        return
+      }
+      reportFocus({ selection: text })
+      const range = sel.getRangeAt(0)
+      const rect = range.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) return
+      setSelBar({
+        x: Math.max(120, Math.min(window.innerWidth - 140, rect.left + rect.width / 2)),
+        y: Math.max(52, rect.top - 10),
+        text,
+      })
     }
-    document.addEventListener("selectionchange", onSelect)
-    return () => document.removeEventListener("selectionchange", onSelect)
+    document.addEventListener("selectionchange", updateSelection)
+    return () => document.removeEventListener("selectionchange", updateSelection)
   }, [])
+
+  const quickSend = async (mode: HandoffMode) => {
+    if (!selBar) return
+    const quoted = selBar.text
+    setSelBar(null)
+    window.getSelection()?.removeAllRanges()
+    await ask(unitId, mode, "", { selection: quoted })
+  }
 
   return (
     <>
@@ -87,6 +153,27 @@ export function DocView({ unitId, doc, widgets, labData, onSections, onOpenWidge
           if (fold) toggleFold(unitId, Number(fold.dataset.idx))
         }}
       />
+
+      {selBar && (
+        <div
+          role="toolbar"
+          aria-label="ask opencode about selection"
+          className="sel-bar"
+          style={{ left: `${selBar.x}px`, top: `${selBar.y}px` }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <button type="button" onClick={() => void quickSend("ask")}>
+            ask
+          </button>
+          <button type="button" onClick={() => void quickSend("zoom")}>
+            zoom
+          </button>
+          <button type="button" onClick={() => void quickSend("challenge")}>
+            challenge
+          </button>
+        </div>
+      )}
+
       {mounts.map((m) => {
         const widget = widgets.find((w) => w.name === m.name)
         return createPortal(
@@ -104,6 +191,19 @@ export function DocView({ unitId, doc, widgets, labData, onSections, onOpenWidge
           m.key,
         )
       })}
+
+      {probMounts.map((p) =>
+        createPortal(
+          <ProblemWork
+            unitId={unitId}
+            index={p.index}
+            problemTitle={p.title}
+            initialText={attempts[`p${p.index}.md`] ?? ""}
+          />,
+          p.el,
+          p.key,
+        ),
+      )}
     </>
   )
 }

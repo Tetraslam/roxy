@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-export const PANES = ["source", "lab", "papers", "widgets"] as const
+export const PANES = ["lab", "papers", "source"] as const
 export type Pane = (typeof PANES)[number]
 
 export type Route = {
@@ -21,12 +21,18 @@ function parse(): Route {
   // `/?unit=track/slug` is what older `roxy app <unit>` builds open.
   const legacy = params.get("unit")
   const unitId = m ? `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}` : legacy
-  const pane = params.get("pane")
+  const paneRaw = params.get("pane")
+  const itemRaw = params.get("item")
+  // Legacy `?pane=widgets&item=foo` routes cleanly into `source` on `widgets/foo`.
+  const pane: Pane | null =
+    paneRaw === "widgets" ? "source" : PANES.includes(paneRaw as Pane) ? (paneRaw as Pane) : null
+  const item =
+    paneRaw === "widgets" && itemRaw && !itemRaw.startsWith("widgets/") ? `widgets/${itemRaw}` : itemRaw
   const line = Number(params.get("line"))
   return {
     unitId: unitId || null,
-    pane: PANES.includes(pane as Pane) ? (pane as Pane) : null,
-    item: params.get("item"),
+    pane,
+    item,
     line: Number.isFinite(line) && line > 0 ? line : null,
   }
 }

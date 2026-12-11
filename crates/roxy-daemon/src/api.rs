@@ -39,6 +39,9 @@ pub fn build_router(state: Arc<DaemonState>, serve_ui: bool) -> Router {
         .route("/api/units/{track}/{slug}/arxiv", post(post_arxiv))
         .route("/api/context", get(get_context).post(post_context))
         .route("/api/handoff", post(post_handoff))
+        .route("/api/opencode/sessions", get(get_opencode_sessions))
+        .route("/api/opencode/attach", post(post_opencode_attach))
+        .route("/api/opencode/new", post(post_opencode_new))
         .route("/api/events", get(sse_events))
         .with_state(state);
 
@@ -389,6 +392,68 @@ async fn post_context(
     Json(ctx)
 }
 
+async fn get_opencode_sessions(State(state): State<Arc<DaemonState>>) -> impl IntoResponse {
+    let status = crate::opencode::status(&state.data_dir).await;
+    Json(status)
+}
+
+#[derive(Deserialize)]
+struct AttachBody {
+    session_id: Option<String>,
+    session_title: Option<String>,
+    context_mode: Option<String>,
+}
+
+async fn post_opencode_attach(
+    State(state): State<Arc<DaemonState>>,
+    Json(body): Json<AttachBody>,
+) -> Response {
+    let mut cfg = crate::opencode::load_config(&state.data_dir);
+    if let Some(id) = body.session_id {
+        if id.trim().is_empty() {
+            cfg.session_id = None;
+            cfg.session_title = None;
+        } else {
+            cfg.session_id = Some(id);
+            cfg.session_title = body.session_title;
+        }
+    }
+    if let Some(mode) = body.context_mode
+        && matches!(mode.as_str(), "auto" | "lean")
+    {
+        cfg.context_mode = mode;
+    }
+    if let Err(e) = crate::opencode::save_config(&state.data_dir, &cfg) {
+        return api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}"));
+    }
+    Json(cfg).into_response()
+}
+
+#[derive(Deserialize)]
+struct NewSessionBody {
+    title: Option<String>,
+}
+
+async fn post_opencode_new(
+    State(state): State<Arc<DaemonState>>,
+    Json(body): Json<NewSessionBody>,
+) -> Response {
+    let title = body
+        .title
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "Roxy study session".to_string());
+    match crate::opencode::create_session(&title, &state.workspace).await {
+        Ok((id, returned_title)) => {
+            let mut cfg = crate::opencode::load_config(&state.data_dir);
+            cfg.session_id = Some(id.clone());
+            cfg.session_title = Some(returned_title.clone());
+            let _ = crate::opencode::save_config(&state.data_dir, &cfg);
+            Json(cfg).into_response()
+        }
+        Err(e) => api_err(StatusCode::BAD_GATEWAY, format!("{e:#}")),
+    }
+}
+
 async fn post_handoff(
     State(state): State<Arc<DaemonState>>,
     Json(req): Json<HandoffRequest>,
@@ -397,6 +462,7 @@ async fn post_handoff(
         let store = state.store.lock().unwrap();
         workspace::load_unit_detail(&state.workspace, &req.unit_id, Some(&store)).ok()
     };
+    let oc_cfg = crate::opencode::load_config(&state.data_dir);
 
     let title = detail
         .as_ref()
@@ -411,11 +477,21 @@ async fn post_handoff(
         .and_then(|d| d.last_run.as_ref())
         .map(|r| {
             let passed = r.checks.iter().filter(|c| c.passed).count();
-            format!(
-                "last lab: {passed}/{} checks passed (ok={})",
-                r.checks.len(),
-                r.ok
-            )
+            let failing: Vec<_> = r
+                .checks
+                .iter()
+                .filter(|c| !c.passed)
+                .map(|c| c.name.as_str())
+                .collect();
+            if failing.is_empty() {
+                format!("lab: {passed}/{} checks pass", r.checks.len())
+            } else {
+                format!(
+                    "lab: {passed}/{} checks pass (failing: {})",
+                    r.checks.len(),
+                    failing.join(", ")
+                )
+            }
         })
         .unwrap_or_else(|| "lab not run yet".to_string());
 
@@ -429,20 +505,55 @@ async fn post_handoff(
         "widget" => {
             "Build or improve an interactive widget (structured JSON or bespoke HTML) inside this unit's `widgets/` folder to make this concept click visually."
         }
+        "ask" => {
+            "Respond concisely in Roxy advisor mode (respecting my knowledge frontier; no unsolicited proof spoilers)."
+        }
         _ => {
             "Act in Roxy advisor mode (Type 2 fun, anti-spoiler): check my current frontier via `roxy frontier --json` and give a surgical 1-level nudge or counterexample without spoiling the full proof."
         }
     };
 
-    let mut prompt = format!(
-        "[roxy/{}] unit `{}` ({title}, status={status}, {lab_summary})\n{mode_instruction}",
-        req.mode, req.unit_id
-    );
+    let mut prompt = if oc_cfg.context_mode == "lean" {
+        format!(
+            "[roxy/{}] unit `{}` — {mode_instruction} (pull `roxy context --json` if you need focus details)",
+            req.mode, req.unit_id
+        )
+    } else {
+        format!(
+            "[roxy/{}] unit `{}` ({title}, status={status}, {lab_summary})\n{mode_instruction}",
+            req.mode, req.unit_id
+        )
+    };
+    if let Some(prob) = req
+        .problem_title
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
+        prompt.push_str(&format!("\n\nProblem: {}", prob.trim()));
+    }
     if let Some(sel) = req.selection.as_deref().filter(|s| !s.trim().is_empty()) {
         prompt.push_str(&format!("\n\nFocused excerpt:\n```\n{}\n```", sel.trim()));
     }
+    if let Some(att) = req.attempt.as_deref().filter(|s| !s.trim().is_empty()) {
+        prompt.push_str(&format!(
+            "\n\nMy current attempt:\n```\n{}\n```",
+            att.trim()
+        ));
+    }
     if let Some(note) = req.note.as_deref().filter(|s| !s.trim().is_empty()) {
-        prompt.push_str(&format!("\n\nMy thought / question:\n{}", note.trim()));
+        prompt.push_str(&format!("\n\nMy note / question:\n{}", note.trim()));
+    }
+
+    // Direct send to attached live OpenCode session (zero copy-paste, prefix-cache safe).
+    let target_session = req.session_id.clone().or_else(|| oc_cfg.session_id.clone());
+    let should_send = req.send_to_opencode.unwrap_or(true);
+    let mut sent = false;
+    let mut send_error = None;
+    if should_send && let Some(sid) = &target_session {
+        match crate::opencode::send_prompt(sid, &prompt).await {
+            Ok(()) => sent = true,
+            Err(e) => send_error = Some(format!("{e:#}")),
+        }
     }
 
     let mut emitted = false;
@@ -467,7 +578,15 @@ async fn post_handoff(
         }
     }
 
-    Json(HandoffResponse { prompt, emitted }).into_response()
+    Json(HandoffResponse {
+        prompt,
+        emitted,
+        sent,
+        session_id: target_session,
+        session_title: oc_cfg.session_title,
+        send_error,
+    })
+    .into_response()
 }
 
 async fn sse_events(

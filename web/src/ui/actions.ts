@@ -5,27 +5,45 @@ import { invalidate, keys } from "../lib/query"
 import { getSelectionText } from "../lib/session"
 
 export const MODES: { mode: HandoffMode; label: string; what: string }[] = [
-  { mode: "advisor", label: "advisor", what: "one nudge, no spoilers" },
-  { mode: "challenge", label: "challenge", what: "try to break what i think with a counterexample" },
-  { mode: "zoom", label: "zoom", what: "explain exactly the hinge i'm stuck on" },
+  { mode: "advisor", label: "nudge", what: "one surgical hint, no spoilers" },
+  { mode: "challenge", label: "challenge", what: "try to break my derivation with a counterexample" },
+  { mode: "zoom", label: "zoom", what: "explain the exact hinge or missing prerequisite" },
   { mode: "widget", label: "widget", what: "build an interactive figure for this" },
 ]
 
-/** Build a handoff prompt for OpenCode and put it on the clipboard. */
-export async function ask(unitId: string, mode: HandoffMode, note: string) {
-  const selection = getSelectionText()
+/** Send a handoff straight into the attached live OpenCode session (fallback to clipboard if none attached). */
+export async function ask(
+  unitId: string,
+  mode: HandoffMode,
+  note: string,
+  extra?: { selection?: string; problem_title?: string; attempt?: string },
+) {
+  const selection = extra?.selection ?? getSelectionText()
   try {
     const res = await api.handoff({
       mode,
       unit_id: unitId,
       selection: selection || undefined,
+      problem_title: extra?.problem_title,
+      attempt: extra?.attempt,
       note: note.trim() || undefined,
     })
-    await navigator.clipboard.writeText(res.prompt)
-    const quoted = selection ? " with the selection quoted" : ""
-    toast(`${mode} prompt copied${quoted}. paste it into opencode.`)
+    if (res.sent) {
+      const target = res.session_title || res.session_id || "opencode"
+      toast(`sent to ${target}`)
+      invalidate("opencode.sessions")
+      return true
+    }
+    await navigator.clipboard.writeText(res.prompt).catch(() => undefined)
+    if (res.send_error) {
+      toast.error(`couldn't send to opencode (${res.send_error}); copied to clipboard`)
+    } else {
+      toast("no opencode session attached — copied prompt (attach a chat in the top bar)")
+    }
+    return false
   } catch (err) {
-    toast.error(`couldn't build the prompt. ${err instanceof Error ? err.message : String(err)}`)
+    toast.error(`couldn't send. ${err instanceof Error ? err.message : String(err)}`)
+    return false
   }
 }
 

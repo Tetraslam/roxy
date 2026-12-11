@@ -1,4 +1,5 @@
 pub mod api;
+pub mod opencode;
 
 use anyhow::Result;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -13,6 +14,7 @@ use tokio::sync::broadcast;
 pub struct DaemonState {
     pub config: RoxyConfig,
     pub workspace: PathBuf,
+    pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub store: Mutex<Store>,
     pub context: Mutex<FocusContext>,
@@ -45,6 +47,7 @@ impl DaemonState {
         Ok(Arc::new(Self {
             config,
             workspace,
+            data_dir,
             cache_dir,
             store: Mutex::new(store),
             context: Mutex::new(FocusContext::default()),

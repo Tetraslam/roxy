@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { Editor } from "../editor/Editor"
 import { useBuffer } from "../editor/useBuffer"
 import { api, type LabRun, type UnitDetail } from "../lib/api"
@@ -50,6 +51,12 @@ function Lab({ unit, source }: { unit: UnitDetail; source: string }) {
   const buf = useBuffer(id, "lab.py", source)
   const lab = useLabState(id)
   const run = unit.last_run ?? null
+  const [trayOpen, setTrayOpen] = useState<boolean>(() => Boolean(run && !run.ok))
+
+  // Auto-open the verification tray whenever a run fails; keep compact when green so the editor dominates.
+  useEffect(() => {
+    if (run && !run.ok) setTrayOpen(true)
+  }, [run?.ran_at, run])
 
   const go = async () => {
     await buf.save()
@@ -59,31 +66,49 @@ function Lab({ unit, source }: { unit: UnitDetail; source: string }) {
   return (
     <div className="pane-body">
       <div className="pane-sub">
-        <RunLine run={run} running={lab.running} />
+        <span className="pane-sub-title">lab.py</span>
         <SaveLabel state={buf.state} error={buf.error} />
         <button type="button" className="btn" onClick={() => void go()} disabled={lab.running}>
-          run <Kbd>{MOD}↵</Kbd>
+          {lab.running ? "running…" : "run"} <Kbd>{MOD}↵</Kbd>
         </button>
       </div>
-      <CheckList run={run} error={lab.error} />
+
+      {/* Editor gets ~75-80% of the pane; no autoFocus so studio shortcuts remain live until you click/press i */}
       <Editor
         docKey={`${id}:lab.py`}
         value={buf.text}
         lang="python"
-        autoFocus
         onChange={buf.change}
         onSave={() => void buf.save()}
         onRun={() => void go()}
         onCursor={(l) => reportFocus({ active_file: "lab.py", cursor_line: l })}
       />
-      {run && <Output unitId={id} run={run} />}
+
+      {/* Compact bottom verification tray: 1-line summary when green, expands automatically on failure */}
+      <div className="lab-tray" data-open={trayOpen || undefined}>
+        <button
+          type="button"
+          className="lab-tray-head"
+          onClick={() => setTrayOpen((v) => !v)}
+          aria-expanded={trayOpen}
+        >
+          <RunLine run={run} running={lab.running} />
+          <span className="lab-tray-toggle">{trayOpen ? "hide" : "checks & output"}</span>
+        </button>
+        {trayOpen && (
+          <div className="lab-tray-body">
+            <CheckList run={run} error={lab.error} />
+            {run && <Output unitId={id} run={run} />}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
 
 function RunLine({ run, running }: { run: LabRun | null; running: boolean }) {
   const when = useAgo(run?.ran_at)
-  if (running) return <span className="run-line">running lab.py</span>
+  if (running) return <span className="run-line">running lab.py…</span>
   if (!run) return <span className="run-line">not run yet</span>
   const passed = run.checks.filter((c) => c.passed).length
   const bad = !run.ok
@@ -104,13 +129,12 @@ function Output({ unitId, run }: { unitId: string; run: LabRun }) {
   const failed = run.exit_code !== 0
   if (!run.stdout.trim() && !run.stderr.trim() && images.length === 0) return null
   return (
-    <details className="output" open={failed || undefined}>
-      <summary>output{failed ? ` · exited ${run.exit_code}` : ""}</summary>
+    <div className="lab-out">
       {run.stderr.trim() && <pre className={failed ? "is-bad" : undefined}>{run.stderr.trim()}</pre>}
       {run.stdout.trim() && <pre>{run.stdout.trim()}</pre>}
       {images.map((a) => (
         <img key={a} src={`${api.assetUrl(unitId, a)}?t=${encodeURIComponent(run.ran_at)}`} alt={a} />
       ))}
-    </details>
+    </div>
   )
 }

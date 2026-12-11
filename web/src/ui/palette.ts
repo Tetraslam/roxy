@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-export type PalettePage = "root" | "status" | "ask"
+export type PalettePage = "root" | "status" | "ask" | "chat"
 type State = { open: boolean; page: PalettePage }
 
 let state: State = { open: false, page: "root" }

@@ -320,6 +320,27 @@ pub fn scan_workspace(
     Ok((graph, raw_units))
 }
 
+pub fn load_attempts(unit_path: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let dir = unit_path.join("attempts");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let Some(name) = p.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            out.insert(name.to_string(), text);
+        }
+    }
+    out
+}
+
 pub fn load_unit_detail(
     workspace: &Path,
     unit_id: &str,
@@ -344,6 +365,7 @@ pub fn load_unit_detail(
     let folds = parse_folds(&notes_typ);
     let widgets = list_widgets(&dir);
     let sources = list_sources(&dir);
+    let attempts = load_attempts(&dir);
     let last_run = store.and_then(|s| s.latest_lab_run(unit_id).ok().flatten());
 
     let (graph, _) = scan_workspace(workspace, store)?;
@@ -362,6 +384,7 @@ pub fn load_unit_detail(
         widgets,
         sources,
         arxiv: meta.arxiv,
+        attempts,
         last_run,
     })
 }

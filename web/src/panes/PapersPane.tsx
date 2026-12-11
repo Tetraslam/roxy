@@ -12,10 +12,16 @@ function size(bytes: number): string {
 
 export function PapersPane({ unit, item }: { unit: UnitDetail; item: string | null }) {
   const id = unit.summary.id
-  const open = unit.sources.find((s) => s.relpath === item) ?? null
-  if (open) return <Viewer unitId={id} source={open} />
+  // If a unit already has a PDF paper, open it directly instead of making you hunt through TeX files.
+  // Passing item="__list__" explicitly opens the sources directory + arXiv puller.
+  const firstPdf = unit.sources.find((s) => s.kind === "pdf") ?? null
+  const open =
+    item === "__list__" ? null : (unit.sources.find((s) => s.relpath === item) ?? (item ? null : firstPdf))
 
-  // The paper itself first, then whatever came with it.
+  if (open) {
+    return <Viewer unitId={id} source={open} totalSources={unit.sources.length} />
+  }
+
   const sorted = [...unit.sources].sort((a, b) => Number(b.kind === "pdf") - Number(a.kind === "pdf"))
   const pulled = new Set(unit.sources.map((s) => s.relpath))
   const listed = unit.arxiv.filter((a) => ![...pulled].some((p) => p.includes(a)))
@@ -24,7 +30,7 @@ export function PapersPane({ unit, item }: { unit: UnitDetail; item: string | nu
     <div className="pane-body pane-scroll">
       {unit.sources.length === 0 && listed.length === 0 && (
         <p className="pane-lede">
-          nothing in sources/ yet. pull a paper by its arxiv id and it lands here as a pdf plus its tex.
+          no papers in sources/ yet. paste an arxiv id below to pull the pdf and its tex source right here.
         </p>
       )}
       {unit.sources.length > 0 && (
@@ -58,6 +64,8 @@ function Pull({ unitId, listed }: { unitId: string; listed: string[] }) {
       await api.pullArxiv(unitId, clean)
       setValue("")
       invalidate(keys.unit(unitId))
+      // Jump straight to viewing the newly fetched PDF
+      setPane("papers")
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -78,7 +86,7 @@ function Pull({ unitId, listed }: { unitId: string; listed: string[] }) {
           void pull(value)
         }}
       >
-        <label htmlFor="arxiv-id">arxiv id</label>
+        <label htmlFor="arxiv-id">pull arxiv</label>
         <input
           id="arxiv-id"
           className="field num"
@@ -98,16 +106,24 @@ function Pull({ unitId, listed }: { unitId: string; listed: string[] }) {
   )
 }
 
-function Viewer({ unitId, source }: { unitId: string; source: SourceRef }) {
+function Viewer({
+  unitId,
+  source,
+  totalSources,
+}: {
+  unitId: string
+  source: SourceRef
+  totalSources: number
+}) {
   const url = api.assetUrl(unitId, source.relpath)
   const isText = ["tex", "md", "txt", "typ"].includes(source.kind)
   return (
     <div className="pane-body">
       <div className="pane-sub">
-        <button type="button" className="link" onClick={() => setPane("papers")}>
-          all sources
-        </button>
         <span className="pane-sub-title">{source.relpath.replace(/^sources\//, "")}</span>
+        <button type="button" className="link" onClick={() => setPane("papers", "__list__")}>
+          sources ({totalSources}) · pull
+        </button>
       </div>
       {source.kind === "pdf" && (
         <iframe className="paper" title={source.name} src={`${url}#toolbar=0&navpanes=0&view=FitH`} />
@@ -123,10 +139,10 @@ function Viewer({ unitId, source }: { unitId: string; source: SourceRef }) {
 }
 
 function TextSource({ unitId, source }: { unitId: string; source: SourceRef }) {
-  const { data, error } = useQuery(`asset:${unitId}:${source.relpath}`, () =>
-    api.assetText(unitId, source.relpath),
+  const text = useQuery(`asset:${unitId}:${source.relpath}`, () => api.assetText(unitId, source.relpath))
+  if (text.error) return <p className="pane-empty is-bad">{text.error.message}</p>
+  if (text.data === undefined) return <p className="pane-empty">loading…</p>
+  return (
+    <Editor docKey={`${unitId}:${source.relpath}`} value={text.data} lang={langOf(source.relpath)} readOnly />
   )
-  if (error) return <p className="pane-lede is-bad">couldn't read this file. {error.message}</p>
-  if (data === undefined) return null
-  return <Editor docKey={source.relpath} value={data} lang={langOf(source.name)} readOnly />
 }

@@ -1,7 +1,9 @@
 import { Command } from "cmdk"
 import { useEffect, useState } from "react"
-import { type Frontier, MASTERY, type UnitDetail } from "../lib/api"
+import { toast } from "sonner"
+import { api, type Frontier, MASTERY, type UnitDetail } from "../lib/api"
 import { getTheme, setPref, usePref } from "../lib/prefs"
+import { invalidate, useQuery } from "../lib/query"
 import { go, type Pane, setPane, useRoute } from "../lib/router"
 import { runLab } from "../lib/session"
 import { ask, flipTheme, MODES, setStatus } from "./actions"
@@ -9,21 +11,21 @@ import { Kbd, MasteryMark, MOD } from "./bits"
 import { palette, usePalette } from "./palette"
 
 const PANE_ITEMS: { pane: Pane; label: string; key: string }[] = [
-  { pane: "source", label: "edit source", key: "e" },
-  { pane: "lab", label: "open lab", key: "l" },
-  { pane: "papers", label: "open papers", key: "p" },
-  { pane: "widgets", label: "open widget bench", key: "w" },
+  { pane: "lab", label: "open lab & checks", key: "l" },
+  { pane: "papers", label: "open paper / sources", key: "p" },
+  { pane: "source", label: "edit typst, config & widgets", key: "e" },
 ]
 
 type Props = { frontier: Frontier | undefined; unit: UnitDetail | undefined }
 
-/** Every action in the studio, one keystroke away. Also where the keys are listed. */
+/** Every action in the studio, one keystroke away. Also where OpenCode session attachment lives. */
 export function Palette({ frontier, unit }: Props) {
   const { open, page } = usePalette()
   const route = useRoute()
   const [query, setQuery] = useState("")
   const vim = usePref("vim") === "on"
   const unitId = route.unitId
+  const oc = useQuery(open ? "opencode.sessions" : null, () => api.opencodeSessions())
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: clear the field whenever the page changes or it reopens
   useEffect(() => setQuery(""), [open, page])
@@ -32,6 +34,40 @@ export function Palette({ frontier, unit }: Props) {
     palette.close()
     fn()
   }
+
+  const attach = async (sessionId: string, sessionTitle: string) => {
+    try {
+      await api.opencodeAttach({ session_id: sessionId, session_title: sessionTitle })
+      invalidate("opencode.sessions")
+      toast(`attached to ${sessionTitle}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const toggleContextMode = async () => {
+    const next = oc.data?.attached.context_mode === "lean" ? "auto" : "lean"
+    try {
+      await api.opencodeAttach({ context_mode: next })
+      invalidate("opencode.sessions")
+      toast(next === "auto" ? "turn context: auto-append focus on send" : "turn context: lean pointer only")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const createNewSession = async () => {
+    const title = unit ? `roxy · ${unit.summary.title}` : "roxy study session"
+    try {
+      const cfg = await api.opencodeNew(title)
+      invalidate("opencode.sessions")
+      toast(`started & attached: ${cfg.session_title ?? title}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const attachedTitle = oc.data?.attached.session_title || oc.data?.attached.session_id || null
 
   return (
     <Command.Dialog
@@ -48,21 +84,90 @@ export function Palette({ frontier, unit }: Props) {
       }}
     >
       <div className="cmd-head">
-        {page !== "root" && <span className="cmd-crumb">{page === "ask" ? "ask opencode" : "status"}</span>}
+        {page !== "root" && (
+          <span className="cmd-crumb">
+            {page === "ask"
+              ? attachedTitle
+                ? `send to ${attachedTitle.slice(0, 22)}`
+                : "ask opencode"
+              : page === "chat"
+                ? "opencode chat"
+                : "status"}
+          </span>
+        )}
         <Command.Input
           value={query}
           onValueChange={setQuery}
           placeholder={
             page === "ask"
-              ? "a note to send along (optional)"
-              : page === "status"
-                ? "where is this unit, honestly"
-                : "go to a unit or do something"
+              ? "optional note — Enter sends straight to attached opencode chat"
+              : page === "chat"
+                ? "pick a live opencode session to attach"
+                : page === "status"
+                  ? "where is this unit, honestly"
+                  : "go to a unit or do something"
           }
         />
       </div>
       <Command.List>
         <Command.Empty>nothing matches.</Command.Empty>
+
+        {page === "chat" && (
+          <>
+            <Command.Group heading="opencode sessions">
+              {oc.data && !oc.data.available && (
+                <Command.Item value="offline" disabled>
+                  <span>opencode service not reachable</span>
+                </Command.Item>
+              )}
+              {oc.data?.sessions.map((s) => {
+                const isAttached = oc.data?.attached.session_id === s.id
+                return (
+                  <Command.Item
+                    key={s.id}
+                    value={`${s.title} ${s.id}`}
+                    onSelect={done(() => void attach(s.id, s.title))}
+                  >
+                    <span
+                      className="bar-dot"
+                      data-state={s.active ? "running" : isAttached ? "attached" : "idle"}
+                    />
+                    <span>{s.title}</span>
+                    {s.active && <span className="cmd-what">running</span>}
+                    {isAttached && <span className="cmd-key">attached</span>}
+                  </Command.Item>
+                )
+              })}
+            </Command.Group>
+            <Command.Group heading="options">
+              <Command.Item
+                value="new fresh study session opencode"
+                onSelect={done(() => void createNewSession())}
+              >
+                <span>start a new opencode study session</span>
+              </Command.Item>
+              <Command.Item
+                value="context mode auto lean prompt cache"
+                onSelect={done(() => void toggleContextMode())}
+              >
+                <span>
+                  turn context:{" "}
+                  {oc.data?.attached.context_mode === "lean"
+                    ? "lean pointer (switch to auto-append)"
+                    : "auto-append focus (switch to lean)"}
+                </span>
+              </Command.Item>
+              {oc.data?.attached.session_id && (
+                <Command.Item
+                  value="detach disconnect clipboard only"
+                  onSelect={done(() => void attach("", ""))}
+                >
+                  <span>detach (copy prompts to clipboard instead)</span>
+                </Command.Item>
+              )}
+            </Command.Group>
+          </>
+        )}
 
         {page === "status" && unit && unitId && (
           <Command.Group>
@@ -78,18 +183,33 @@ export function Palette({ frontier, unit }: Props) {
         )}
 
         {page === "ask" && unitId && (
-          <Command.Group>
-            {MODES.map((m) => (
+          <>
+            <Command.Group
+              heading={
+                attachedTitle ? `direct send → ${attachedTitle}` : "not attached (copies to clipboard)"
+              }
+            >
+              {MODES.map((m) => (
+                <Command.Item
+                  key={m.mode}
+                  value={m.mode}
+                  onSelect={done(() => void ask(unitId, m.mode, query))}
+                >
+                  <span>{m.label}</span>
+                  <span className="cmd-what">{m.what}</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+            <Command.Group>
               <Command.Item
-                key={m.mode}
-                value={m.mode}
-                onSelect={done(() => void ask(unitId, m.mode, query))}
+                value="switch change attach opencode session"
+                onSelect={() => palette.page("chat")}
               >
-                <span>{m.label}</span>
-                <span className="cmd-what">{m.what}</span>
+                <span>switch attached opencode chat…</span>
+                <Kbd>c</Kbd>
               </Command.Item>
-            ))}
-          </Command.Group>
+            </Command.Group>
+          </>
         )}
 
         {page === "root" && (
@@ -118,8 +238,15 @@ export function Palette({ frontier, unit }: Props) {
                   value="ask opencode advisor challenge zoom widget handoff"
                   onSelect={() => palette.page("ask")}
                 >
-                  <span>ask opencode</span>
+                  <span>send to opencode</span>
                   <Kbd>a</Kbd>
+                </Command.Item>
+                <Command.Item
+                  value="attach chat session opencode switch"
+                  onSelect={() => palette.page("chat")}
+                >
+                  <span>{attachedTitle ? `attached chat: ${attachedTitle}` : "attach opencode chat"}</span>
+                  <Kbd>c</Kbd>
                 </Command.Item>
                 <Command.Item value="set status mastery" onSelect={() => palette.page("status")}>
                   <span>set status</span>
@@ -183,10 +310,11 @@ const STATUS_WHAT: Record<string, string> = {
 }
 
 const KEYS: [string, string][] = [
+  ["l / p / e", "toggle lab, paper, or source editor"],
+  ["i", "focus the open editor (esc or ⌘\\ to leave)"],
+  ["a / c", "send to opencode / switch attached chat"],
   ["j k", "scroll, or move through the frontier"],
-  ["n N", "next and previous fold"],
+  ["n N", "next and previous hint/derivation fold"],
   ["[ ]", "previous and next unit"],
-  [`${MOD}J`, "move between the text and the pane"],
-  [`${MOD}S`, "save now (it saves on its own too)"],
-  ["/", "search the frontier"],
+  [`${MOD}J`, "jump between text and companion pane"],
 ]

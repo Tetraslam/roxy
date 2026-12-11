@@ -4,12 +4,12 @@ import { api, type Frontier, type UnitDetail } from "../lib/api"
 import { parseDiagnostics } from "../lib/diagnostics"
 import { useKeys } from "../lib/keys"
 import { setPref, usePref } from "../lib/prefs"
-import { keys, prefetch, useQuery } from "../lib/query"
+import { invalidate, keys, prefetch, useQuery } from "../lib/query"
 import { go, hrefFor, PANES, type Pane, type Route, setPane } from "../lib/router"
 import { getOpenFolds, reportFocus, runLab, useLabState } from "../lib/session"
 import { duration, useAgo } from "../lib/time"
 import { flipTheme } from "../ui/actions"
-import { checksLabel, Kbd, MasteryMark, MOD } from "../ui/bits"
+import { Kbd, MasteryMark, MOD } from "../ui/bits"
 import { CheckList } from "../ui/CheckList"
 import { palette } from "../ui/palette"
 import { WidgetFigure } from "../widgets/WidgetFigure"
@@ -19,13 +19,13 @@ const loadPanes = () => import("../panes")
 const SourcePane = lazy(() => loadPanes().then((m) => ({ default: m.SourcePane })))
 const LabPane = lazy(() => loadPanes().then((m) => ({ default: m.LabPane })))
 const PapersPane = lazy(() => loadPanes().then((m) => ({ default: m.PapersPane })))
-const WidgetsPane = lazy(() => loadPanes().then((m) => ({ default: m.WidgetsPane })))
 if (typeof window !== "undefined") {
   const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 600))
   idle(() => void loadPanes())
 }
 
-const PANE_KEY: Record<Pane, string> = { source: "e", lab: "l", papers: "p", widgets: "w" }
+const PANE_KEY: Record<Pane, string> = { lab: "l", papers: "p", source: "e" }
+const PANE_LABEL: Record<Pane, string> = { lab: "lab", papers: "papers", source: "edit" }
 
 type Props = {
   route: Route
@@ -134,6 +134,7 @@ export function UnitView({ route, frontier, unit, error }: Props) {
 
   const togglePane = (p: Pane) => setPane(route.pane === p ? null : p)
   const closePane = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     setPane(null)
     scroller.current?.focus({ preventScroll: true })
   }
@@ -143,10 +144,17 @@ export function UnitView({ route, frontier, unit, error }: Props) {
     e: () => togglePane("source"),
     l: () => togglePane("lab"),
     p: () => togglePane("papers"),
-    w: () => togglePane("widgets"),
+    i: () => {
+      if (route.pane === "lab" || route.pane === "source") {
+        document.querySelector<HTMLElement>(".companion .cm-content")?.focus()
+      }
+    },
     Escape: () => route.pane && closePane(),
+    "mod+escape": () => route.pane && closePane(),
+    "mod+\\": () => route.pane && closePane(),
     r: () => unit?.summary.has_lab && void runLab(unitId),
     a: () => palette.open("ask"),
+    c: () => palette.open("chat"),
     s: () => palette.open("status"),
     t: flipTheme,
     "?": () => palette.open(),
@@ -170,6 +178,15 @@ export function UnitView({ route, frontier, unit, error }: Props) {
           ?.focus()
     },
   })
+
+  // Live OpenCode session indicator (polled quietly while page is visible)
+  const oc = useQuery("opencode.sessions", () => api.opencodeSessions())
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!document.hidden) invalidate("opencode.sessions")
+    }, 5000)
+    return () => window.clearInterval(id)
+  }, [])
 
   const placed = useMemo(() => placedWidgets(doc.data?.html ?? ""), [doc.data?.html])
   const loose = doc.data?.ok && unit ? unit.widgets.filter((w) => !placed.has(w.name)) : []
@@ -195,17 +212,61 @@ export function UnitView({ route, frontier, unit, error }: Props) {
         </nav>
         {unit && (
           <div className="bar-right">
-            <ChecksButton unit={unit} onOpen={() => setPane("lab")} />
+            <div className="bar-tools">
+              <LabBarButton unit={unit} active={route.pane === "lab"} onToggle={() => togglePane("lab")} />
+              <button
+                type="button"
+                className="bar-btn"
+                aria-pressed={route.pane === "papers"}
+                onClick={() => togglePane("papers")}
+                title="papers & sources (p)"
+              >
+                papers
+                {unit.sources.filter((s) => s.kind === "pdf").length > 0 && (
+                  <span className="bar-quiet num">{unit.sources.filter((s) => s.kind === "pdf").length}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="bar-btn"
+                aria-pressed={route.pane === "source"}
+                onClick={() => togglePane("source")}
+                title="edit typst, config, and widgets (e)"
+              >
+                edit
+              </button>
+            </div>
+            <span className="bar-div" aria-hidden="true" />
+            <button
+              type="button"
+              className="bar-btn bar-chat"
+              onClick={() => palette.open("chat")}
+              title="attached opencode session (c to switch, a to send)"
+            >
+              <span
+                className="bar-dot"
+                data-state={
+                  oc.data?.attached_active ? "running" : oc.data?.attached.session_id ? "attached" : "idle"
+                }
+              />
+              <span className="bar-chat-label">
+                {oc.data?.attached.session_title
+                  ? oc.data.attached.session_title
+                  : oc.data?.attached.session_id
+                    ? oc.data.attached.session_id.slice(0, 14)
+                    : "attach chat"}
+              </span>
+            </button>
             <button
               type="button"
               className="bar-btn"
               onClick={() => palette.open("status")}
-              title="set status (s)"
+              title="set mastery status (s)"
             >
               <MasteryMark status={unit.summary.status} />
               {unit.summary.status}
             </button>
-            <button type="button" className="bar-btn" onClick={() => palette.open()} title="everything">
+            <button type="button" className="bar-btn" onClick={() => palette.open()} title="command palette">
               <Kbd>{MOD}K</Kbd>
             </button>
           </div>
@@ -248,9 +309,10 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                     unitId={unitId}
                     doc={doc.data}
                     widgets={unit.widgets}
+                    attempts={unit.attempts}
                     labData={labData}
                     onSections={onSections}
-                    onOpenWidget={(name) => setPane("widgets", name)}
+                    onOpenWidget={(name) => setPane("source", `widgets/${name}`)}
                   />
                 )}
                 {doc.error && !doc.data && (
@@ -274,7 +336,7 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                         unitId={unitId}
                         widget={w}
                         labData={labData}
-                        onOpenSource={() => setPane("widgets", w.name)}
+                        onOpenSource={() => setPane("source", `widgets/${w.name}`)}
                       />
                     ))}
                   </section>
@@ -323,7 +385,7 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                     aria-selected={shown.pane === p}
                     onClick={() => setPane(p)}
                   >
-                    {p}
+                    {PANE_LABEL[p]}
                     <Kbd>{PANE_KEY[p]}</Kbd>
                   </button>
                 ))}
@@ -337,7 +399,6 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                 )}
                 {shown.pane === "lab" && <LabPane unit={unit} />}
                 {shown.pane === "papers" && <PapersPane unit={unit} item={shown.item} />}
-                {shown.pane === "widgets" && <WidgetsPane unit={unit} item={shown.item} />}
               </Suspense>
             </aside>
           </>
@@ -349,24 +410,38 @@ export function UnitView({ route, frontier, unit, error }: Props) {
 
 const EMPTY: Record<string, unknown> = {}
 
-function ChecksButton({ unit, onOpen }: { unit: UnitDetail; onOpen: () => void }) {
+function LabBarButton({
+  unit,
+  active,
+  onToggle,
+}: {
+  unit: UnitDetail
+  active: boolean
+  onToggle: () => void
+}) {
   const lab = useLabState(unit.summary.id)
   const run = unit.last_run
-  const when = useAgo(run?.ran_at)
-  if (!unit.summary.has_lab) return null
-  let text = "checks not run"
+  let count: string | null = null
   let bad = false
-  if (lab.running) text = "running checks"
-  else if (run) {
+  if (lab.running) count = "…"
+  else if (run && run.checks.length > 0) {
     const passed = run.checks.filter((c) => c.passed).length
     bad = !run.ok
-    text =
-      run.checks.length === 0 && bad ? `lab exited ${run.exit_code}` : checksLabel(passed, run.checks.length)
+    count = `${passed}/${run.checks.length}`
+  } else if (run && !run.ok) {
+    bad = true
+    count = "err"
   }
   return (
-    <button type="button" className="bar-btn" onClick={onOpen} title="open the lab (l)">
-      <span className={bad ? "is-bad" : undefined}>{text}</span>
-      {run && !lab.running && <span className="bar-quiet">{when}</span>}
+    <button
+      type="button"
+      className="bar-btn"
+      aria-pressed={active}
+      onClick={onToggle}
+      title="open lab & checks (l)"
+    >
+      <span>lab</span>
+      {count && <span className={`num ${bad ? "is-bad" : "bar-quiet"}`}>{count}</span>}
     </button>
   )
 }

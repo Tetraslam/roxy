@@ -84,6 +84,7 @@ const UnitDetailSchema = z.object({
   widgets: z.array(WidgetRefSchema),
   sources: z.array(SourceRefSchema),
   arxiv: z.array(z.string()).default([]),
+  attempts: z.record(z.string(), z.string()).default({}),
   last_run: LabRunSchema.nullish(),
 })
 export type UnitDetail = z.infer<typeof UnitDetailSchema>
@@ -99,9 +100,40 @@ const RenderHtmlSchema = z.object({
 })
 export type RenderHtml = z.infer<typeof RenderHtmlSchema>
 
-const HandoffSchema = z.object({ prompt: z.string(), emitted: z.boolean() })
+const HandoffSchema = z.object({
+  prompt: z.string(),
+  emitted: z.boolean(),
+  sent: z.boolean().default(false),
+  session_id: z.string().nullish(),
+  session_title: z.string().nullish(),
+  send_error: z.string().nullish(),
+})
+export type HandoffResult = z.infer<typeof HandoffSchema>
 
-export const HANDOFF_MODES = ["advisor", "challenge", "zoom", "widget"] as const
+export const OpenCodeSessionSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  updated_ms: z.number().default(0),
+  active: z.boolean().default(false),
+})
+export type OpenCodeSession = z.infer<typeof OpenCodeSessionSchema>
+
+export const OpenCodeConfigSchema = z.object({
+  session_id: z.string().nullish(),
+  session_title: z.string().nullish(),
+  context_mode: z.enum(["auto", "lean"]).default("auto"),
+})
+export type OpenCodeConfig = z.infer<typeof OpenCodeConfigSchema>
+
+export const OpenCodeStatusSchema = z.object({
+  available: z.boolean(),
+  attached: OpenCodeConfigSchema,
+  attached_active: z.boolean().default(false),
+  sessions: z.array(OpenCodeSessionSchema).default([]),
+})
+export type OpenCodeStatus = z.infer<typeof OpenCodeStatusSchema>
+
+export const HANDOFF_MODES = ["advisor", "challenge", "zoom", "widget", "ask"] as const
 export type HandoffMode = (typeof HANDOFF_MODES)[number]
 
 export type Focus = {
@@ -174,8 +206,30 @@ export const api = {
       body: JSON.stringify(focus),
     }).catch(() => undefined)
   },
-  handoff: async (req: { mode: HandoffMode; unit_id: string; selection?: string; note?: string }) => {
+  handoff: async (req: {
+    mode: HandoffMode
+    unit_id: string
+    selection?: string
+    problem_title?: string
+    attempt?: string
+    note?: string
+    session_id?: string
+    send_to_opencode?: boolean
+  }) => {
     const res = await send("/api/handoff", "POST", { ...req, emit_event: true })
     return HandoffSchema.parse(await res.json())
+  },
+  opencodeSessions: () => getJson("/api/opencode/sessions", OpenCodeStatusSchema),
+  opencodeAttach: async (body: {
+    session_id?: string
+    session_title?: string
+    context_mode?: "auto" | "lean"
+  }) => {
+    const res = await send("/api/opencode/attach", "POST", body)
+    return OpenCodeConfigSchema.parse(await res.json())
+  },
+  opencodeNew: async (title?: string) => {
+    const res = await send("/api/opencode/new", "POST", { title })
+    return OpenCodeConfigSchema.parse(await res.json())
   },
 }

@@ -158,6 +158,8 @@ pub struct UnitDetail {
     pub widgets: Vec<WidgetRef>,
     pub sources: Vec<SourceRef>,
     pub arxiv: Vec<String>,
+    #[serde(default)]
+    pub attempts: BTreeMap<String, String>,
     pub last_run: Option<LabRunResult>,
 }
 
@@ -216,12 +218,20 @@ pub struct FocusContext {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HandoffRequest {
-    pub mode: String, // "advisor" | "challenge" | "zoom" | "widget"
+    pub mode: String, // "advisor" | "challenge" | "zoom" | "widget" | "ask"
     pub unit_id: String,
     #[serde(default)]
     pub selection: Option<String>,
     #[serde(default)]
+    pub problem_title: Option<String>,
+    #[serde(default)]
+    pub attempt: Option<String>,
+    #[serde(default)]
     pub note: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub send_to_opencode: Option<bool>,
     #[serde(default)]
     pub emit_event: bool,
 }
@@ -230,6 +240,54 @@ pub struct HandoffRequest {
 pub struct HandoffResponse {
     pub prompt: String,
     pub emitted: bool,
+    #[serde(default)]
+    pub sent: bool,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub session_title: Option<String>,
+    #[serde(default)]
+    pub send_error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenCodeSessionInfo {
+    pub id: String,
+    pub title: String,
+    pub updated_ms: u64,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenCodeConfig {
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub session_title: Option<String>,
+    #[serde(default = "default_context_mode")]
+    pub context_mode: String, // "auto" | "lean"
+}
+
+fn default_context_mode() -> String {
+    "auto".to_string()
+}
+
+impl Default for OpenCodeConfig {
+    fn default() -> Self {
+        Self {
+            session_id: None,
+            session_title: None,
+            context_mode: default_context_mode(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenCodeStatusResponse {
+    pub available: bool,
+    pub attached: OpenCodeConfig,
+    pub attached_active: bool,
+    pub sessions: Vec<OpenCodeSessionInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

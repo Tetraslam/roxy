@@ -152,6 +152,17 @@ export function Editor({
               return !!handlers.current.onRun
             },
           },
+          {
+            key: "Escape",
+            run: (v) => {
+              // When Vim is off, Esc leaves the editor so studio shortcuts (l, p, e, esc) work cleanly.
+              if (localStorage.getItem("roxy.vim") !== "on") {
+                v.contentDOM.blur()
+                return true
+              }
+              return false
+            },
+          },
           ...defaultKeymap,
           ...historyKeymap,
           ...searchKeymap,

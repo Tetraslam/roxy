@@ -285,6 +285,191 @@ a {
 .bar-quiet {
   color: var(--ink-3);
 }
+.bar-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.bar-btn[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--sunk);
+  font-weight: 560;
+}
+.bar-div {
+  width: 1px;
+  height: 0.9rem;
+  background: var(--rule);
+  margin: 0 0.2rem;
+}
+.bar-chat {
+  max-width: 13.5rem;
+}
+.bar-chat-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--rule-strong);
+}
+.bar-dot[data-state="attached"] {
+  background: var(--green);
+}
+.bar-dot[data-state="running"] {
+  background: var(--accent-line);
+  animation: roxy-pulse 1.4s ease-in-out infinite;
+}
+@keyframes roxy-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---- inline problem scratchpad & monograph selection bar ---- */
+
+.prob-work {
+  margin-top: 0.65rem;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+}
+.prob-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-3);
+}
+.prob-btn {
+  all: unset;
+  cursor: pointer;
+  color: var(--ink-2);
+  padding: 0.12rem 0.25rem;
+  border-radius: 2px;
+  transition:
+    color var(--t-mark) var(--ease-out),
+    background-color var(--t-mark) var(--ease-out);
+}
+.prob-btn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--hl-soft);
+}
+.prob-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.prob-sep {
+  color: var(--rule-strong);
+}
+.prob-meta {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 0.72rem;
+}
+.prob-pad {
+  margin-top: 0.5rem;
+}
+.prob-pad textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: var(--sunk);
+  color: var(--ink);
+  border: 0;
+  border-left: 2px solid var(--accent-line);
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.58;
+  outline: none;
+}
+.prob-pad textarea::placeholder {
+  color: var(--ink-3);
+}
+
+.sel-bar {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  align-items: center;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 3px;
+  padding: 0.15rem 0.25rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+}
+.sel-bar button {
+  all: unset;
+  cursor: pointer;
+  padding: 0.22rem 0.5rem;
+  border-radius: 2px;
+  color: var(--paper);
+}
+.sel-bar button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ---- lab bottom verification tray (editor gets the height) ---- */
+
+.lab-tray {
+  flex: none;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  max-height: 46%;
+}
+.lab-tray-head {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1.1rem 0.5rem 1.25rem;
+  min-height: 2.2rem;
+}
+.lab-tray-head:hover {
+  background: var(--sunk);
+}
+.lab-tray-toggle {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+.lab-tray-body {
+  overflow-y: auto;
+  padding: 0 1.25rem 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.lab-out pre {
+  margin: 0.65rem 0 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--sunk);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+.lab-out pre.is-bad {
+  color: var(--red);
+}
+.lab-out img {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.75rem;
+}
 
 .desk {
   display: flex;
