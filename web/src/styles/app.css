@@ -780,6 +780,15 @@ a {
   display: flex;
   flex-direction: column;
 }
+.pane-slot {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.pane-slot[data-active] {
+  display: flex;
+}
 .pane-scroll {
   overflow-y: auto;
   padding: 1.25rem;

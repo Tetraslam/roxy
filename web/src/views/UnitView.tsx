@@ -42,18 +42,32 @@ export function UnitView({ route, frontier, unit, error }: Props) {
   const [active, setActive] = useState<string | null>(null)
   const split = Number(usePref("split")) || 0.5
 
-  // The pane stays mounted for one transition after it closes, so it leaves the
-  // way it came in.
-  const [shown, setShown] = useState({ pane: route.pane, item: route.item, line: route.line })
-  if (route.pane && (shown.pane !== route.pane || shown.item !== route.item || shown.line !== route.line)) {
-    setShown({ pane: route.pane, item: route.item, line: route.line })
-  }
+  // Keep visited companion panes mounted for the current unit so PDF scroll/zoom,
+  // editor undo history, and lab tray state survive tab switches and Esc closes with 0ms reload.
+  const [visitedPanes, setVisitedPanes] = useState<Pane[]>([])
+  const [paneItems, setPaneItems] = useState<
+    Partial<Record<Pane, { item: string | null; line: number | null }>>
+  >({})
   useEffect(() => {
-    if (route.pane) return
-    const id = window.setTimeout(() => setShown((s) => ({ ...s, pane: null })), 230)
-    return () => window.clearTimeout(id)
-  }, [route.pane])
-  const closing = !route.pane && !!shown.pane
+    void unitId
+    setVisitedPanes([])
+    setPaneItems({})
+  }, [unitId])
+  useEffect(() => {
+    if (!route.pane) return
+    const p = route.pane
+    setVisitedPanes((prev) => (prev.includes(p) ? prev : [...prev, p]))
+    setPaneItems((prev) => ({
+      ...prev,
+      [p]: {
+        item: route.item ?? prev[p]?.item ?? null,
+        line: route.line ?? prev[p]?.line ?? null,
+      },
+    }))
+  }, [route.pane, route.item, route.line])
+
+  const shownPane = route.pane
+  const closing = !route.pane && visitedPanes.length > 0
 
   const order = frontier?.units.map((u) => u.id) ?? []
   const at = order.indexOf(unitId)
@@ -351,7 +365,7 @@ export function UnitView({ route, frontier, unit, error }: Props) {
               </div>
             </div>
           )}
-          {compileErrors.length > 0 && shown.pane !== "source" && (
+          {compileErrors.length > 0 && shownPane !== "source" && (
             <div className="compile-error" role="alert">
               <b>notes.typ doesn't compile. showing the last version that did.</b>
               {compileErrors.slice(0, 3).map((e) => (
@@ -367,12 +381,12 @@ export function UnitView({ route, frontier, unit, error }: Props) {
           )}
         </main>
 
-        {shown.pane && unit && (
+        {visitedPanes.length > 0 && unit && (
           <>
-            <Splitter split={split} />
+            {shownPane && <Splitter split={split} />}
             <aside
               className="companion"
-              aria-label={shown.pane}
+              aria-label={shownPane ?? "companion"}
               data-closing={closing || undefined}
               inert={closing}
             >
@@ -382,8 +396,8 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                     key={p}
                     type="button"
                     role="tab"
-                    aria-selected={shown.pane === p}
-                    onClick={() => setPane(p)}
+                    aria-selected={shownPane === p}
+                    onClick={() => setPane(p, paneItems[p]?.item ?? null)}
                   >
                     {PANE_LABEL[p]}
                     <Kbd>{PANE_KEY[p]}</Kbd>
@@ -394,11 +408,29 @@ export function UnitView({ route, frontier, unit, error }: Props) {
                 </button>
               </div>
               <Suspense fallback={null}>
-                {shown.pane === "source" && (
-                  <SourcePane unit={unit} doc={doc.data} item={shown.item} line={shown.line} />
+                {visitedPanes.includes("source") && (
+                  <div className="pane-slot" data-active={shownPane === "source" || undefined}>
+                    <SourcePane
+                      unit={unit}
+                      doc={doc.data}
+                      item={shownPane === "source" ? route.item : (paneItems.source?.item ?? null)}
+                      line={shownPane === "source" ? route.line : (paneItems.source?.line ?? null)}
+                    />
+                  </div>
                 )}
-                {shown.pane === "lab" && <LabPane unit={unit} />}
-                {shown.pane === "papers" && <PapersPane unit={unit} item={shown.item} />}
+                {visitedPanes.includes("lab") && (
+                  <div className="pane-slot" data-active={shownPane === "lab" || undefined}>
+                    <LabPane unit={unit} />
+                  </div>
+                )}
+                {visitedPanes.includes("papers") && (
+                  <div className="pane-slot" data-active={shownPane === "papers" || undefined}>
+                    <PapersPane
+                      unit={unit}
+                      item={shownPane === "papers" ? route.item : (paneItems.papers?.item ?? null)}
+                    />
+                  </div>
+                )}
               </Suspense>
             </aside>
           </>
