@@ -216,6 +216,7 @@ pub fn scan_workspace(
                 .or_insert_with(|| TrackMeta {
                     id: track_id.clone(),
                     title: track_id.replace('-', " "),
+                    group: None,
                     description: String::new(),
                     color: None,
                     order: 99,

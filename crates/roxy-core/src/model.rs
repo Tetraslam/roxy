@@ -38,6 +38,8 @@ pub struct TrackMeta {
     pub id: String,
     pub title: String,
     #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
     pub description: String,
     #[serde(default)]
     pub color: Option<String>,

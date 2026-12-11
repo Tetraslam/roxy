@@ -1053,6 +1053,127 @@ a {
   text-wrap: pretty;
 }
 
+.frontier-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: -1.75rem auto 2.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+.shelf-bar,
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+.shelf-bar button,
+.status-bar button {
+  all: unset;
+  cursor: pointer;
+  padding: 0.22rem 0.55rem;
+  border-radius: 2px;
+  color: var(--ink-3);
+  transition:
+    color var(--t-mark) var(--ease-out),
+    background-color var(--t-mark) var(--ease-out);
+}
+.shelf-bar button:hover,
+.status-bar button:hover {
+  color: var(--ink);
+  background: var(--sunk);
+}
+.shelf-bar button[aria-selected="true"],
+.status-bar button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hl-soft);
+  font-weight: 560;
+}
+
+.active-strip {
+  margin-bottom: 2.75rem;
+}
+.strip-label {
+  margin: 0 0 0.65rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.active-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+.active-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-left: 2px solid var(--accent-line);
+  border-radius: 2px;
+  text-decoration: none;
+  background: var(--sunk-2);
+  transition: background-color var(--t-mark) var(--ease-out);
+}
+.active-card:hover {
+  background: var(--sunk);
+}
+.active-track {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.active-title {
+  font-family: var(--font-read);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.active-meta {
+  margin-top: 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.track-toggle {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.2rem 0;
+}
+.track-toggle:hover h2 {
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 0.2em;
+}
+.track-chev {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  width: 0.75rem;
+}
+.track-group {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.track-prog {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.track[data-closed] {
+  margin-bottom: 1.25rem;
+}
+
 .track {
   margin-bottom: 3.25rem;
 }

@@ -7,6 +7,7 @@ export type Mastery = z.infer<typeof MasterySchema>
 const TrackSchema = z.object({
   id: z.string(),
   title: z.string(),
+  group: z.string().nullish(),
   description: z.string().default(""),
   order: z.number().default(99),
 })

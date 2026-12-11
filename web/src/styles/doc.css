@@ -116,6 +116,74 @@
   font-variant-numeric: lining-nums;
 }
 
+/* ---- equation notation keys (#where and on-demand #symbols) ---- */
+
+.rx-where {
+  margin: -0.65em 0 1.35em;
+  padding: 0.45em 0 0.45em 0.95em;
+  border-left: 1px solid var(--rule-strong);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.22em 1.4rem;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: var(--ink-2);
+}
+.rx-where-row {
+  display: grid;
+  grid-template-columns: minmax(2.2rem, auto) 1fr;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+.rx-where dt {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-math);
+  font-size: 0.92rem;
+}
+.rx-where dd {
+  margin: 0;
+}
+
+.rx-eq-sym-slot {
+  grid-column: 1 / -1;
+}
+.rx-eq-legend-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-top: 0.2rem;
+}
+.rx-eq-sym-btn {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  padding: 0.08rem 0.35rem;
+  border-radius: 2px;
+  opacity: 0;
+  transition:
+    opacity var(--t-mark) var(--ease-out),
+    color var(--t-mark) var(--ease-out),
+    background-color var(--t-mark) var(--ease-out);
+}
+.rx-eq:hover .rx-eq-sym-btn,
+.rx-eq:focus-within .rx-eq-sym-btn,
+.rx-eq-legend-wrap[data-open] .rx-eq-sym-btn {
+  opacity: 1;
+}
+.rx-eq-sym-btn:hover {
+  color: var(--ink);
+  background: var(--hl-soft);
+}
+.rx-where-pop {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.35rem 0 0;
+}
+
 /* ---- environments: run-in heads, no boxes ---- */
 
 .rx-env {

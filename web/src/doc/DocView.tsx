@@ -21,16 +21,48 @@ type Props = {
 
 type WidgetMount = { key: string; el: HTMLElement; name: string }
 type ProblemMount = { key: string; el: HTMLElement; index: number; title: string }
+type SymEntry = { key: string; symHtml: string; descHtml: string }
+type EqLegendMount = { key: string; el: HTMLElement; entries: SymEntry[] }
 const mountKeys = new WeakMap<HTMLElement, string>()
 let mountSeq = 0
 
 type SelBar = { x: number; y: number; text: string }
 
-/** The compiled monograph, with its folds, inline widgets, problem scratchpads, and selection ask-bar brought to life. */
+function EqLegend({ entries }: { entries: SymEntry[] }) {
+  const [open, setOpen] = useState(false)
+  if (entries.length === 0) return null
+  return (
+    <div className="rx-eq-legend-wrap" data-open={open || undefined}>
+      <button
+        type="button"
+        className="rx-eq-sym-btn"
+        onClick={() => setOpen((v) => !v)}
+        title={open ? "hide equation symbols" : "inspect symbols in this equation"}
+      >
+        {open ? "hide symbols" : "symbols"}
+      </button>
+      {open && (
+        <dl className="rx-where rx-where-pop">
+          {entries.map((s) => (
+            <div key={s.key} className="rx-where-row">
+              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: local Typst MathML symbol output */}
+              <dt dangerouslySetInnerHTML={{ __html: s.symHtml }} />
+              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: local Typst HTML description output */}
+              <dd dangerouslySetInnerHTML={{ __html: s.descHtml }} />
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
+/** The compiled monograph, with its folds, inline widgets, problem scratchpads, equation symbol inspector, and selection ask-bar brought to life. */
 export function DocView({ unitId, doc, widgets, attempts, labData, onSections, onOpenWidget }: Props) {
   const root = useRef<HTMLElement | null>(null)
   const [mounts, setMounts] = useState<WidgetMount[]>([])
   const [probMounts, setProbMounts] = useState<ProblemMount[]>([])
+  const [eqMounts, setEqMounts] = useState<EqLegendMount[]>([])
   const [selBar, setSelBar] = useState<SelBar | null>(null)
   const open = useOpenFolds(unitId)
   const openKey = open.join(",")
@@ -57,6 +89,45 @@ export function DocView({ unitId, doc, widgets, attempts, labData, onSections, o
         return { key, el: w, name: w.dataset.name ?? "" }
       }),
     )
+
+    // Parse unit-level `#symbols(...)` glossary and attach on-demand symbol legends to `.rx-eq` blocks.
+    const glossary: SymEntry[] = Array.from(el.querySelectorAll<HTMLElement>("roxy-sym")).map((node) => ({
+      key: (node.dataset.key ?? "").trim(),
+      symHtml: node.querySelector("dt")?.innerHTML ?? node.dataset.key ?? "",
+      descHtml: node.querySelector("dd")?.innerHTML ?? "",
+    }))
+
+    if (glossary.length > 0) {
+      const eqs = Array.from(el.querySelectorAll<HTMLElement>(".rx-eq"))
+      const eMounts: EqLegendMount[] = []
+      for (const eq of eqs) {
+        // Skip equations that already have an explicit `#where(...)` immediately following.
+        if (eq.nextElementSibling?.classList.contains("rx-where")) continue
+        const rawText = (eq.querySelector("math")?.textContent ?? "").replace(/\s+/g, "")
+        const matched = glossary.filter((g) => {
+          if (!g.key) return false
+          // Match exact symbol tokens inside MathML identifiers/text.
+          const k = g.key.replace(/\s+/g, "")
+          return rawText.includes(k)
+        })
+        if (matched.length === 0) continue
+        let slot = eq.querySelector<HTMLElement>(":scope > .rx-eq-sym-slot")
+        if (!slot) {
+          slot = document.createElement("div")
+          slot.className = "rx-eq-sym-slot"
+          eq.appendChild(slot)
+        }
+        let key = mountKeys.get(slot)
+        if (!key) {
+          key = `eq${++mountSeq}`
+          mountKeys.set(slot, key)
+        }
+        eMounts.push({ key, el: slot, entries: matched })
+      }
+      setEqMounts(eMounts)
+    } else {
+      setEqMounts([])
+    }
 
     // Attach an inline scratchpad mount inside every `#problem` environment.
     const problems = Array.from(el.querySelectorAll<HTMLElement>('section.rx-env[data-kind="problem"]'))
@@ -204,6 +275,8 @@ export function DocView({ unitId, doc, widgets, attempts, labData, onSections, o
           p.key,
         ),
       )}
+
+      {eqMounts.map((em) => createPortal(<EqLegend entries={em.entries} />, em.el, em.key))}
     </>
   )
 }
