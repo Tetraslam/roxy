@@ -10,7 +10,7 @@ use futures_util::stream::Stream;
 use roxy_core::arxiv::fetch_arxiv_into_unit;
 use roxy_core::lab::run_unit_lab;
 use roxy_core::model::{FocusContext, HandoffRequest, HandoffResponse, MasteryStatus, SseEvent};
-use roxy_core::typst_render::compile_unit_typst;
+use roxy_core::typst_render::{compile_unit_html, compile_unit_typst};
 use roxy_core::workspace::{self, safe_rel_path, unit_dir};
 use serde::Deserialize;
 use std::convert::Infallible;
@@ -40,16 +40,19 @@ pub fn build_router(state: Arc<DaemonState>, serve_ui: bool) -> Router {
         .route("/api/context", get(get_context).post(post_context))
         .route("/api/handoff", post(post_handoff))
         .route("/api/events", get(sse_events))
-        .layer(CorsLayer::permissive())
         .with_state(state);
 
+    // CORS covers the embedded UI too: sandboxed widget frames have an opaque
+    // origin and still need to load the studio's fonts.
     if serve_ui {
         #[cfg(feature = "web")]
         {
-            return api.fallback(serve_embedded_web);
+            return api
+                .fallback(serve_embedded_web)
+                .layer(CorsLayer::permissive());
         }
     }
-    api
+    api.layer(CorsLayer::permissive())
 }
 
 #[cfg(feature = "web")]
@@ -58,15 +61,28 @@ async fn serve_embedded_web(uri: axum::http::Uri) -> Response {
     let path = if raw.is_empty() { "index.html" } else { raw };
     if let Some(file) = WebAssets::get(path) {
         let mime = mime_guess::from_path(path).first_or_octet_stream();
+        // Vite content-hashes everything under assets/.
+        let cache = if path.starts_with("assets/") {
+            "public, max-age=31536000, immutable"
+        } else {
+            "no-cache"
+        };
         return (
-            [(header::CONTENT_TYPE, mime.as_ref().to_string())],
+            [
+                (header::CONTENT_TYPE, mime.as_ref().to_string()),
+                (header::CACHE_CONTROL, cache.to_string()),
+            ],
             file.data.into_owned(),
         )
             .into_response();
     }
+    // Client-side routes (`/u/<track>/<slug>`) fall through to the app shell.
     if let Some(index) = WebAssets::get("index.html") {
         return (
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            [
+                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
             index.data.into_owned(),
         )
             .into_response();
@@ -209,6 +225,7 @@ async fn put_file(
 
 #[derive(Deserialize)]
 struct RenderQuery {
+    format: Option<String>,
     theme: Option<String>,
     reveal: Option<String>,
 }
@@ -219,6 +236,19 @@ async fn render_typst(
     Query(q): Query<RenderQuery>,
 ) -> Response {
     let id = format!("{track}/{slug}");
+    if q.format.as_deref() == Some("html") {
+        return match compile_unit_html(
+            &state.workspace,
+            &state.cache_dir,
+            &state.config.typst_bin,
+            &id,
+        )
+        .await
+        {
+            Ok(res) => Json(res).into_response(),
+            Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
+        };
+    }
     let theme = match q.theme.as_deref() {
         Some("dark") => "dark",
         _ => "light",

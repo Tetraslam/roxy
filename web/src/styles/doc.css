@@ -1,0 +1,417 @@
+/* The monograph. One text column, a working margin, figures in the flow.
+   Markup comes from Typst's HTML target via lib/roxy.typ. */
+
+.doc {
+  font-family: var(--font-read);
+  font-size: 1.1875rem;
+  line-height: 1.55;
+  color: var(--ink);
+  max-width: var(--measure);
+  font-variant-numeric: oldstyle-nums;
+  text-rendering: optimizeLegibility;
+  hanging-punctuation: first;
+  overflow-wrap: break-word;
+}
+
+.doc ::selection {
+  background: var(--hl-select);
+}
+
+.doc p {
+  margin: 0 0 0.85em;
+}
+
+.doc strong {
+  font-weight: 700;
+}
+
+.doc a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 0.05em;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--ink-3);
+}
+.doc a:hover {
+  text-decoration-color: var(--ink);
+}
+
+/* ---- title block ---- */
+
+.rx-head {
+  margin: 0 0 3.2em;
+}
+.rx-head .rx-track {
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ink-3);
+  margin: 0 0 1.1rem;
+  font-variant-numeric: normal;
+}
+.rx-head h1 {
+  font-size: 2.15em;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  margin: 0 0 0.45em;
+  text-wrap: balance;
+}
+.rx-head .rx-subtitle {
+  font-style: italic;
+  font-size: 1.08em;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* ---- headings ---- */
+
+.doc h2 {
+  font-size: 1.3em;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 2.6em 0 0.8em;
+  scroll-margin-top: 1.5rem;
+  text-wrap: balance;
+}
+.doc h3 {
+  font-size: 1.06em;
+  font-weight: 700;
+  font-style: italic;
+  margin: 1.9em 0 0.6em;
+  scroll-margin-top: 1.5rem;
+}
+
+/* ---- mathematics ---- */
+
+.doc math {
+  font-family: var(--font-math);
+  font-size: 1em;
+  font-variant-numeric: normal;
+}
+.rx-eq {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: 1.25em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+}
+.rx-eq > math {
+  grid-column: 2;
+  margin: 0;
+}
+.rx-eq > p {
+  grid-column: 3;
+  justify-self: end;
+  margin: 0;
+  padding-left: 1.5em;
+}
+.rx-eqno {
+  font-size: 0.82em;
+  color: var(--ink-3);
+  font-variant-numeric: lining-nums;
+}
+
+/* ---- environments: run-in heads, no boxes ---- */
+
+.rx-env {
+  margin: 1.5em 0;
+}
+/* the head and the first paragraph share a line, the way a printed text runs them in */
+.doc .rx-env-head,
+.doc .rx-env-head + p {
+  display: inline;
+  margin: 0;
+}
+.doc .rx-env-head {
+  margin-right: 0.45em;
+}
+.doc .rx-env-head + p + * {
+  margin-top: 0.85em;
+}
+.rx-kind {
+  font-weight: 700;
+}
+.rx-title::before {
+  content: " (";
+}
+.rx-title::after {
+  content: ")";
+}
+.rx-env-head::after {
+  content: ".";
+  font-weight: 700;
+}
+.rx-env:is([data-kind="theorem"], [data-kind="lemma"], [data-kind="proposition"], [data-kind="corollary"])
+  > :not(.rx-env-head) {
+  font-style: italic;
+}
+.rx-env:is([data-kind="theorem"], [data-kind="lemma"], [data-kind="proposition"], [data-kind="corollary"])
+  strong {
+  font-style: normal;
+}
+.rx-env > :last-child {
+  margin-bottom: 0;
+}
+.rx-env[data-kind="remark"] .rx-kind,
+.rx-env[data-kind="example"] .rx-kind,
+.rx-env[data-kind="proof"] .rx-kind {
+  font-weight: 400;
+  font-style: italic;
+}
+.rx-env[data-kind="remark"] .rx-env-head::after,
+.rx-env[data-kind="example"] .rx-env-head::after,
+.rx-env[data-kind="proof"] .rx-env-head::after {
+  font-weight: 400;
+}
+
+/* the problem is the part that is yours */
+.rx-env[data-kind="problem"] {
+  margin-top: 2.2em;
+}
+.rx-env[data-kind="problem"] .rx-kind {
+  background: var(--hl-bg);
+  color: var(--hl-fg);
+  box-decoration-break: clone;
+  padding: 0.04em 0.22em;
+  margin-left: -0.22em;
+}
+.rx-env[data-kind="problem"] .rx-title {
+  font-weight: 700;
+}
+.rx-env[data-kind="problem"] .rx-title::before {
+  content: " ";
+}
+.rx-env[data-kind="problem"] .rx-title::after,
+.rx-env[data-kind="problem"] .rx-env-head::after {
+  content: none;
+}
+.doc .rx-env[data-kind="problem"] .rx-env-head {
+  display: block;
+  margin: 0 0 0.35em;
+}
+.doc .rx-env[data-kind="problem"] .rx-env-head + p {
+  display: block;
+  margin: 0 0 0.85em;
+}
+
+/* ---- lists ---- */
+
+.doc ol,
+.doc ul {
+  margin: 0.5em 0 0.9em;
+  padding-left: 1.6em;
+}
+.doc ol {
+  list-style: decimal;
+}
+.doc ul {
+  list-style: disc;
+}
+.doc li {
+  margin: 0.3em 0;
+  padding-left: 0.2em;
+}
+.doc li::marker {
+  color: var(--ink-2);
+  font-style: normal;
+  font-variant-numeric: lining-nums;
+}
+
+/* ---- code ---- */
+
+.doc code {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-variant-numeric: normal;
+  font-style: normal;
+}
+.doc pre {
+  background: var(--sunk);
+  padding: 0.9em 1.1em;
+  margin: 1.2em 0;
+  overflow-x: auto;
+  line-height: 1.5;
+  border-radius: 2px;
+}
+.doc pre code {
+  font-size: 0.74em;
+}
+.doc pre span {
+  /* Typst inlines a light-theme palette; code here is ink. */
+  color: inherit !important;
+}
+
+/* ---- tables and figures ---- */
+
+.doc figure {
+  margin: 1.8em 0;
+}
+.doc table {
+  border-collapse: collapse;
+  font-size: 0.88em;
+  font-variant-numeric: lining-nums tabular-nums;
+  margin: 0 auto;
+}
+.doc td,
+.doc th {
+  padding: 0.3em 0.9em;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+.doc figcaption {
+  font-size: 0.84em;
+  color: var(--ink-2);
+  margin-top: 0.7em;
+  text-align: center;
+}
+
+/* ---- margin notes ---- */
+
+.rx-note {
+  display: block;
+  font-size: 0.78em;
+  line-height: 1.45;
+  color: var(--ink-2);
+  font-style: normal;
+  margin: 0.6em 0 0.6em 1.5em;
+}
+@container reader (min-width: 76rem) {
+  .rx-note {
+    float: right;
+    clear: right;
+    width: 15rem;
+    margin: 0.25em -17.5rem 1em 0;
+  }
+}
+
+/* footnotes from Typst */
+.doc section[role="doc-endnotes"] {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--rule);
+  font-size: 0.84em;
+  color: var(--ink-2);
+}
+.doc section[role="doc-endnotes"] ol {
+  padding-left: 0;
+}
+
+/* ---- folds: hints and derivations ---- */
+
+roxy-fold {
+  display: block;
+  margin: 0.5em 0;
+}
+roxy-fold + :not(roxy-fold) {
+  margin-top: 1.6em;
+}
+.rx-fold-head {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  width: 100%;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  padding: 0.3rem 0;
+  font-variant-numeric: normal;
+  transition: color var(--t-mark) var(--ease-out);
+}
+.rx-fold-head:hover {
+  color: var(--ink);
+}
+.rx-fold-head:focus-visible {
+  outline: none;
+  background: var(--hl-soft);
+  color: var(--ink);
+  box-shadow: 0 0 0 0.3rem var(--hl-soft);
+}
+.rx-fold-caret {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  align-self: center;
+  transition: transform var(--t-open) var(--ease-out);
+}
+roxy-fold[data-open] .rx-fold-caret {
+  transform: rotate(90deg);
+}
+.rx-fold-kind {
+  flex: none;
+  font-weight: 560;
+  color: var(--ink);
+}
+.rx-fold-title {
+  min-width: 0;
+}
+.rx-fold-state {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity var(--t-mark) var(--ease-out);
+}
+.rx-fold-head:hover .rx-fold-state,
+.rx-fold-head:focus-visible .rx-fold-state {
+  opacity: 1;
+}
+/* a hint's title is half the hint, so it stays folded with it */
+roxy-fold[data-kind="hint"]:not([data-open]) .rx-fold-title {
+  display: none;
+}
+.rx-fold-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--t-open) var(--ease-out),
+    visibility 0s linear var(--t-open);
+}
+roxy-fold[data-open] > .rx-fold-body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--t-open) var(--ease-out),
+    visibility 0s;
+}
+.rx-fold-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.rx-fold-inner > div {
+  border-left: 1px solid var(--rule-strong);
+  padding: 0.1em 0 0.1em 1.1em;
+  margin: 0.45em 0 0.9em 0.24rem;
+}
+.rx-fold-inner > div > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---- inline widgets ---- */
+
+roxy-widget {
+  display: block;
+  margin: 2.2em 0;
+}
+@container reader (min-width: 76rem) {
+  roxy-widget[data-wide="1"] {
+    margin-right: -17.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rx-fold-body,
+  .rx-fold-caret,
+  roxy-fold[data-open] > .rx-fold-body {
+    transition: none;
+  }
+}

@@ -405,9 +405,9 @@ async fn main() -> Result<()> {
         Cmd::App { unit } => {
             let target = match unit {
                 Some(u) => format!(
-                    "{}/?unit={}",
+                    "{}/u/{}",
                     cli.daemon.trim_end_matches('/'),
-                    urlencoding::encode(&u)
+                    u.trim_matches('/')
                 ),
                 None => format!("{}/", cli.daemon.trim_end_matches('/')),
             };
@@ -429,9 +429,9 @@ async fn main() -> Result<()> {
         Cmd::Open { unit } => {
             let target = match unit {
                 Some(u) => format!(
-                    "{}/?unit={}",
+                    "{}/u/{}",
                     cli.daemon.trim_end_matches('/'),
-                    urlencoding::encode(&u)
+                    u.trim_matches('/')
                 ),
                 None => format!("{}/", cli.daemon.trim_end_matches('/')),
             };

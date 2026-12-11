@@ -8,16 +8,17 @@ Local-first, file-backed mathematical and scientific learning & research studio 
 2. **Dense by default, zoom on demand**: `frontier.toml` + per-unit `unit.toml` track earned mastery (`unseen | reading | exercised | proven`) and prerequisite edges so agents never over-explain below your frontier or gloss over missing prerequisites.
 3. **Real Type 2 fun**: zero XP, zero streaks, zero confetti. Progress is anchored to unyielding verification (runnable numerical/property checks in `lab.py`, optional Lean 4 proofs in Phase 2, and adversarial counterexample review with OpenCode).
 4. **Cache-safe OpenCode collaboration**: `roxyd` exposes live focus state via `GET /api/context` and CLI `roxy context --json`. OpenCode pulls context on demand via tool calls or explicit turn handoff — never mutating the system prompt prefix.
-5. **Dual-tier embeddable widgets**:
-   - **Structured (`widgets/*.json`)**: declarative interactive sliders + expression-driven `uPlot` curves, matrices, and live metrics for concise, guaranteed Tufte quality.
-   - **Freeform (`widgets/*.html`)**: standalone sandboxed HTML/Canvas2D/SVG/WebGL visualizations with a `window.roxy` bridge (theme tokens, lab JSON outputs, auto-resize).
+5. **Dual-tier embeddable widgets**, placed in the text with `#widget("name")`:
+   - **Structured (`widgets/*.json`)**: declarative sliders, expression-driven curves drawn as labelled SVG, and live readouts.
+   - **Freeform (`widgets/*.html`)**: standalone sandboxed HTML/Canvas2D/SVG/WebGL visualizations with a `window.roxy` bridge (theme tokens as CSS variables, the studio's fonts, lab JSON outputs, auto-resize, `roxy:theme` / `roxy:lab` events).
+6. **The document is live**: the studio compiles `notes.typ` through Typst's HTML target, so the monograph is real reflowing text with native MathML. Themes are CSS, hints and derivations fold in place, and widgets sit in the flow. See `BRIEF.md` for the look.
 
 ## Workspace Layout (`~/study`)
 
 ```
 ~/study/
   frontier.toml                 # tracks metadata + optional extra concept edges
-  lib/roxy.typ                  # shared Typst monograph styling & macros (#theorem, #problem, #hint, #derivation)
+  lib/roxy.typ                  # shared Typst monograph library (#theorem, #problem, #hint, #derivation, #widget, #note)
   units/
     <track>/<slug>/
       unit.toml                 # id, title, track, status, prereqs, tags, papers, widgets
@@ -33,7 +34,7 @@ Local-first, file-backed mathematical and scientific learning & research studio 
 ## Local Daemon (`roxyd`, `127.0.0.1:4732`)
 
 - SQLite WAL + FTS5 index at `~/.local/share/roxy/index.db`
-- Typst SVG cache at `~/.cache/roxy/svg/` (keyed by content hash + theme + revealed hint indices)
+- Typst cache at `~/.cache/roxy/html/` (keyed by content hash) and `~/.cache/roxy/svg/` (content hash + theme + revealed fold indices)
 - `notify` file watcher pushing SSE events on `GET /api/events`
 
 ### Frozen HTTP API (v0.1)
@@ -44,7 +45,8 @@ Local-first, file-backed mathematical and scientific learning & research studio 
 - `GET /api/units/{*id}` — full unit detail (metadata, `notes.typ`, `lab.py`, widgets list, sources, last lab run, hints/derivations count)
 - `PUT /api/units/{*id}/file` — save `notes.typ`, `lab.py`, `unit.toml`, or a widget file
 - `PATCH /api/units/{*id}/status` — update mastery status (`unseen | reading | exercised | proven`)
-- `GET /api/units/{*id}/render?theme=light|dark&reveal=0,1` — compile `notes.typ` via `typst` to vector SVGs (or structured compile diagnostics)
+- `GET /api/units/{*id}/render?format=html` — compile `notes.typ` through Typst's HTML target: `{ ok, hash, html, css, error, compile_ms }`. One compile serves both themes and every fold state. This is what the studio uses.
+- `GET /api/units/{*id}/render?theme=light|dark&reveal=0,1` — compile `notes.typ` via `typst` to paged vector SVGs (or structured compile diagnostics)
 - `POST /api/units/{*id}/run` — execute `lab.py` via `uv run` (or `python3`), capture stdout/stderr, parse `ROXY_CHECK::` assertions and saved output artifacts
 - `GET /api/units/{*id}/widget/{name}` — serve structured JSON or freeform HTML widget
 - `GET /api/units/{*id}/asset/{*path}` — serve lab output plots or local PDF/TeX sources

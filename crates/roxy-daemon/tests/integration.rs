@@ -1,5 +1,7 @@
 use roxy_core::config::RoxyConfig;
-use roxy_core::model::{FocusContext, FrontierGraph, HandoffResponse, LabRunResult, RenderResult};
+use roxy_core::model::{
+    FocusContext, FrontierGraph, HandoffResponse, LabRunResult, RenderHtml, RenderResult,
+};
 use roxy_core::workspace::DEFAULT_ROXY_TYP;
 use roxy_daemon::{DaemonState, api};
 
@@ -82,6 +84,24 @@ async fn end_to_end_frontier_typst_lab_widgets_context_and_handoff() {
         .unwrap();
     assert!(render.ok, "typst render error: {:?}", render.error);
     assert!(render.pages[0].contains("<svg"));
+
+    // 2b. Typst HTML render: live document with native MathML and hydratable folds
+    let doc: RenderHtml = client
+        .get(format!("{base}/api/units/math/spectral/render?format=html"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(doc.ok, "typst html error: {:?}", doc.error);
+    assert!(doc.html.contains("<h1>Spectral Theorem</h1>"));
+    assert!(doc.html.contains("<math"));
+    assert!(
+        doc.html
+            .contains("<roxy-fold data-kind=\"hint\" data-idx=\"1\"")
+    );
+    assert!(!doc.html.contains("<body"));
 
     // 3. Python lab execution
     let run: LabRunResult = client

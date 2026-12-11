@@ -1,0 +1,283 @@
+/* Figures in the text. An instrument, then its caption. No frame. */
+
+.wg {
+  margin: 0;
+  container: wg / inline-size;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  font-variant-numeric: normal;
+  font-style: normal;
+}
+.wg-wrap {
+  position: relative;
+}
+
+.wg figcaption {
+  font-family: var(--font-read);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  margin-top: 0.9rem;
+  text-align: left;
+  max-width: 38rem;
+  text-wrap: pretty;
+}
+.wg figcaption strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.wg-note {
+  display: block;
+  margin-top: 0.35rem;
+  font-style: italic;
+}
+.wg-wrap .wg-source {
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--t-mark) var(--ease-out);
+}
+.wg-wrap:hover .wg-source,
+.wg-wrap .wg-source:focus-visible {
+  opacity: 1;
+}
+
+.wg-error {
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--red);
+  margin: 0.5rem 0;
+}
+.wg-pending {
+  height: 18rem;
+}
+.wg-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.wg-body {
+  display: grid;
+  gap: 1.5rem;
+}
+@container wg (min-width: 46rem) {
+  .wg-body {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    gap: 2rem;
+  }
+  .wg-body .wg-params {
+    display: flex;
+    flex-direction: column;
+    padding-top: 1.5rem;
+  }
+}
+.wg-main {
+  min-width: 0;
+}
+
+.wg-plot svg {
+  display: block;
+  overflow: visible;
+  outline: none;
+  touch-action: pan-y;
+}
+.wg-plot svg:focus-visible {
+  background: none;
+  box-shadow: none;
+}
+.wg-plot svg:focus-visible .wg-axis {
+  stroke: var(--accent-line);
+}
+.wg-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  height: 1.5rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wg-probe {
+  display: inline-flex;
+  gap: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.wg-probe span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.wg-probe b {
+  font-weight: 400;
+  color: var(--ink);
+}
+.wg-probe i,
+.wg-legend i {
+  width: 0.6rem;
+  height: 2px;
+  display: inline-block;
+}
+.wg-grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.wg-axis {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.wg-rule {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.wg-tick {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.wg-xlabel {
+  font-size: 11.5px;
+  fill: var(--ink-2);
+}
+.wg-end {
+  font-size: 11.5px;
+}
+.wg-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.wg-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+}
+
+.wg-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+  gap: 0.9rem 1.25rem;
+  margin: 1.1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.wg-metrics dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.wg-metrics dt {
+  margin-top: 0.2rem;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.wg-unit {
+  margin-left: 0.25em;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+
+.wg-params {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.8rem 2rem;
+  align-content: start;
+}
+.wg-param {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+}
+.wg-param label {
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wg-param output {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.wg-param input[type="range"] {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 1.125rem;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+}
+.wg-param input[type="range"]::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--rule-strong);
+}
+.wg-param input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 3px;
+  height: 13px;
+  margin-top: -6px;
+  background: var(--ink);
+  border-radius: 0;
+  transition: transform var(--t-mark) var(--ease-out);
+}
+.wg-param input[type="range"]::-moz-range-track {
+  height: 1px;
+  background: var(--rule-strong);
+}
+.wg-param input[type="range"]::-moz-range-thumb {
+  width: 3px;
+  height: 13px;
+  background: var(--ink);
+  border: 0;
+  border-radius: 0;
+}
+.wg-param input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scaleY(1.25);
+}
+.wg-param input[type="range"]:focus-visible {
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.wg-param input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background: var(--accent-line);
+  transform: scaleY(1.25) scaleX(1.6);
+}
+.wg-param input[type="range"]:focus-visible::-webkit-slider-runnable-track {
+  background: var(--ink-2);
+}
+.wg-params .wg-reset {
+  align-self: flex-start;
+  justify-self: start;
+  font-size: 0.75rem;
+  transition: opacity var(--t-mark) var(--ease-out);
+}
+.wg-params .wg-reset:disabled {
+  opacity: 0;
+}

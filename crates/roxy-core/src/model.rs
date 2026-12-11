@@ -188,6 +188,21 @@ pub struct RenderResult {
     pub compile_ms: u64,
 }
 
+/// `notes.typ` compiled through Typst's HTML target: a live, reflowing document
+/// (native MathML, `<roxy-fold>` / `<roxy-widget>` elements the studio hydrates).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderHtml {
+    pub unit_id: String,
+    pub ok: bool,
+    pub hash: String,
+    /// Inner HTML of `<body>`.
+    pub html: String,
+    /// Typst's own stylesheet for the document (MathML layout rules).
+    pub css: String,
+    pub error: Option<String>,
+    pub compile_ms: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct FocusContext {
     pub unit_id: Option<String>,

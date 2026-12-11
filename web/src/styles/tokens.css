@@ -1,0 +1,58 @@
+/* Two real objects from the same room: the printed page and the blackboard.
+   See BRIEF.md. The accent means one thing: yours (your problem, your place,
+   your selection). Red and green only ever mean a failing or passing check. */
+
+:root {
+  --font-read: "STIX Two Text", "Source Serif 4", Georgia, serif;
+  --font-math: "STIX Two Math", "STIX Two Text", math;
+  --font-ui: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-mono: "Commit Mono", ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-mark: 140ms;
+  --t-open: 220ms;
+
+  --bar-h: 2.5rem;
+  --measure: 34em;
+}
+
+:root[data-theme="page"] {
+  color-scheme: light;
+  --paper: #fcfcfa;
+  --sunk: #f3f4f1;
+  --rule: #dcdeda;
+  --rule-strong: #b9bdb8;
+  --ink: #16181a;
+  --ink-2: #555a5e;
+  --ink-3: #8b9094;
+  /* highlighter: a fill behind ink */
+  --hl-bg: #ffe45c;
+  --hl-fg: #16181a;
+  --hl-soft: #fff3ad;
+  --hl-select: #ffe45c;
+  /* the same accent where it has to be a line or small text */
+  --accent-line: #8f6a00;
+  --blue: #1f5fa8;
+  --red: #b3372f;
+  --green: #2c7a4b;
+}
+
+:root[data-theme="board"] {
+  color-scheme: dark;
+  --paper: #1c2320;
+  --sunk: #161c19;
+  --rule: #323b36;
+  --rule-strong: #4a554f;
+  --ink: #e8eae3;
+  --ink-2: #a8b0a8;
+  --ink-3: #727b74;
+  /* yellow chalk: it is the ink */
+  --hl-bg: transparent;
+  --hl-fg: #f0d264;
+  --hl-soft: rgb(240 210 100 / 0.11);
+  --hl-select: rgb(240 210 100 / 0.3);
+  --accent-line: #f0d264;
+  --blue: #8fc1e8;
+  --red: #f09a8c;
+  --green: #9bd49f;
+}

@@ -28,9 +28,23 @@ roxy arxiv <track>/<slug> <arxiv-id>
    - Give concrete **counterexamples** when a claim or hypothesis is flawed.
    - Give at most a **single surgical nudge** (which object/invariant to inspect, or a 1-line lemma pointer) rather than dumping the whole proof unless the user explicitly asks to unlock the full derivation.
    - Anchor claims in unyielding checks: write adversarial tests in `lab.py` (`ROXY_CHECK::`) or verify numerically with PyTorch/NumPy/Polars.
-3. **Dense by default, infinite zoom on demand**: write `notes.typ` like a crisp monograph (Rudin / Tao / Needham register — zero throat-clearing), tucking progressive hints into `#hint(idx, title: "...")[...]` and full solutions into `#derivation(idx, title: "...")[...]`.
-4. **Dual-tier generative UI widgets** (`units/<track>/<slug>/widgets/`):
-   - Use **structured JSON widgets (`*.json`)** for parameter sliders + expression-driven curves, readouts, and matrices (crisp, tiny, guaranteed Tufte consistency).
-   - Write **freeform HTML widgets (`*.html`)** whenever a concept benefits from a truly bespoke interactive visualization (2D/3D Canvas, SVG geometry, attention/KV-cache flow diagrams, yield-curve simulators). Freeform widgets receive theme CSS variables and live lab `ROXY_DATA` via `window.roxy` (`window.roxy.theme`, `window.roxy.labData`, `window.roxy.resize()`).
-   - Always visually inspect newly created widgets before presenting them.
+3. **Dense by default, infinite zoom on demand**: write `notes.typ` like a crisp monograph (Rudin / Tao / Needham register — zero throat-clearing). `lib/roxy.typ` gives you:
+   - `#definition`, `#theorem`, `#lemma`, `#proposition`, `#corollary`, `#example`, `#remark`, `#problem`, `#proof`, each taking `title:` (a string, or content like `[Why $V tilde.equiv V^*$ fails]` when the title has maths; write a leading number as `2\.` inside content).
+   - `#hint(n, title: "...")[...]` and `#derivation(n, title: "...")[...]` for progressive hints and full solutions. They render folded and the user opens them when they choose. `n` is unique per unit. A hint's title stays hidden until it is opened; a derivation's title is always visible, so it must not give the answer away.
+   - `#widget("name.json")` / `#widget("name.html", wide: true)` places a widget in the text as a figure, next to the paragraph it explains. `wide` lets it run into the margin.
+   - `#note[...]` is a margin note.
+   The studio renders `notes.typ` through Typst's HTML target (native MathML), so keep to markup that exports to HTML: no `#place`, no absolute layout. The same file still compiles to a paged PDF with `typst compile`.
+4. **Dual-tier generative UI widgets** (`units/<track>/<slug>/widgets/`), always placed in `notes.typ` with `#widget(...)`:
+   - **Structured (`*.json`)**: sliders plus expression-driven curves and readouts. Fields: `title`, `subtitle`, `x: {label, min, max, steps}`, `yLabel`, `params: [{id, label, min, max, step, default, unit?}]`, `metrics: [{label, expr, unit?, precision}]`, `curves: [{label, expr, color, dashed?}]`, `note`. Expressions are JavaScript arithmetic over the param ids, `x`, and `Math` functions (`pow`, `max`, `exp`, ...). `color` is one of `accent`, `blue`, `ink`, `muted`. Curves are labelled at their ends, so keep labels short.
+   - **Freeform (`*.html`)**: a standalone page in a sandboxed frame, for anything bespoke (Canvas, SVG, WebGL). The studio injects, ahead of your own styles:
+     - CSS variables: `--paper --sunk --rule --rule-strong --ink --ink-2 --ink-3 --accent --mark --blue --red --green`, and `--font-ui --font-mono --font-read --font-math` with the fonts loaded.
+     - base styles: a transparent body, `button` as an underlined text tab (`aria-pressed="true"` or `.active` marks the current one), `.rx-row`, `.rx-label`, `.rx-readout` (a `dl`), `.rx-caption`, `.rx-mono`.
+     - `window.roxy`: `theme` (`"page"` or `"board"`), `tokens` (resolved colours for canvas drawing), `labData` (the unit's last `ROXY_DATA`), `resize()`. Height is reported automatically.
+     - events on `window`: `roxy:theme` when the theme flips (redraw canvases; read colours with `getComputedStyle(document.documentElement).getPropertyValue("--ink")`) and `roxy:lab` when new lab data lands.
+   - House rules for freeform widgets: no background, no border, no card and no shadow of your own; the page shows through. Give `:root` fallbacks for the variables so the file opens on its own. The accent marks the thing the user controls or the object under discussion, blue is the second series, and red and green are reserved for failing and passing checks. Label marks directly instead of adding a legend. Make canvases keyboard-operable where they are draggable. The `<title>` is the figure's caption, so write it as one.
+   - Always look at a new widget in both themes before presenting it (`t` flips the theme).
 5. **No gamification**: never invent XP, streaks, or cheerleading. Let earned mastery (`exercised`, `proven`) and passing tests speak for themselves.
+
+## Handoffs from the studio
+
+The user presses `a` in the studio, picks advisor, challenge, zoom or widget, and pastes the prompt it copies. It starts with `[roxy/<mode>] unit \`<track>/<slug>\``, and may quote the text they had selected and a note. Treat the quoted excerpt as the focus, pull `roxy context --json` for anything else, and answer in that mode. Files you write show up in the studio as you save them.
