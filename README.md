@@ -1,50 +1,83 @@
 # roxy
 
-Local-first, file-backed mathematical and scientific learning & research studio — Typst monographs, runnable Python verification labs (`uv`), dual-tier generative UI widgets (structured JSON + bespoke HTML/Canvas/WebGL), arXiv PDF/TeX reader, and cache-safe OpenCode collaboration.
+[![CI](https://github.com/Tetraslam/roxy/actions/workflows/ci.yml/badge.svg)](https://github.com/Tetraslam/roxy/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Architecture
+Local-first, file-backed mathematical and scientific learning studio — built for Type 2 fun, zero gamification, live Typst monographs, runnable Python verification labs, inline generative UI widgets, arXiv papers, and live OpenCode collaboration.
 
-- **Plain files are the contract** (`~/study` by default): `frontier.toml`, shared `lib/roxy.typ`, and `units/<track>/<slug>/{unit.toml, notes.typ, lab.py, widgets/, sources/}`.
-- **`roxyd` (`127.0.0.1:4732`)**: Rust Axum + SQLite WAL/FTS5 daemon, `notify` file watcher, live cached `typst` SVG compilation (light & dark themes + spoiler-protected `#hint`/`#derivation` folds), `uv` lab runner (`ROXY_CHECK::` verification assertions), arXiv fetcher, and embedded Web Studio.
-- **`roxy` CLI**: `--json` everywhere (`frontier`, `ls`, `show`, `status`, `render`, `run`, `arxiv`, `context`, `handoff`, `app` chromeless desktop mode, `open`).
-- **Cache-safe OpenCode skill (`skill/roxy/SKILL.md`)**: pulls `roxy context --json` and `roxy frontier --json` on demand without busting system-prompt caches; defaults to Type-2-fun advisor / counterexample mode.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/board-monograph.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/page-monograph.png">
+  <img alt="roxy studio monograph with inline interactive math and architecture widgets" src="docs/screenshots/page-monograph.png">
+</picture>
 
-## Studio
+## What makes it work
 
-One screen per unit: the monograph, with its widgets, hints and checks in the flow. Everything else opens beside it on a key and closes on `esc`.
+One local Rust daemon (`roxyd` on `127.0.0.1:4732`) over a plain git workspace (`~/study`):
 
-| key | does |
-| --- | --- |
-| `e` `l` `p` `w` | source, lab, papers, widget bench |
-| `r` | run the checks |
-| `a` | ask opencode (advisor, challenge, zoom, widget); copies a prompt |
-| `s` | set mastery status |
-| `n` `N` | next and previous hint or derivation; `enter` opens it |
-| `j` `k` `d` `u` `g g` `G` | scroll |
-| `[` `]` | previous and next unit |
-| `g f` | frontier |
-| `t` | switch between the page and the board |
-| `ctrl K` | everything, and the full list of keys |
-| `ctrl J` | move focus between the text and the pane |
+- **Live Typst monographs (HTML + MathML)**: edit `notes.typ` and watch reflowing math update as you type, in two deliberate themes — printed *page* and green-black *board* (`t`). Spoiler-protected `#hint` / `#derivation` folds hide even their own titles until unlocked; `#where` and on-demand `#symbols` keep notation clear without clutter.
+- **Dual-tier inline widgets (`#widget("...")`)**: declarative `*.json` specs (sliders + hand-drawn SVG curves) for crisp routine plots, and sandboxed `*.html` Canvas/SVG/WebGL micro-apps for bespoke geometry and architecture diagrams.
+- **Inline problem scratchpads & verification labs (`l`)**: write attempts right under every `#problem` (saved to `attempts/pN.md`), or edit `lab.py` (`uv run`) where real `ROXY_CHECK::` assertions turn green only when your math/code holds.
 
-Edits save themselves and the text recompiles as you type. Files changed on disk (by opencode, say) appear without a reload.
+  ![roxy split lab view with monograph and failing verification checks](docs/screenshots/lab-split.png)
 
-## Stack
+- **Live OpenCode session attachment (`c` / `a`)**: attaches directly to any running [OpenCode](https://opencode.ai) session via its local server API — highlight an equation or click `challenge` on a problem scratchpad to send straight to your chat with zero copy-paste and zero system-prompt cache busts. Includes [`skill/roxy/SKILL.md`](skill/roxy/SKILL.md) with an anti-spoiler pedagogy contract.
+- **Papers (`p`) & Frontier (`g f`)**: pull arXiv PDFs + `.tex` sources directly into a unit (keeps PDF scroll/page alive across pane switches), and track earned mastery (`unseen → reading → exercised → proven`) across domain shelves and prerequisite rails.
 
-Following [tetrastack](https://github.com/tetraslam/tetrastack); the look is in `BRIEF.md`.
+  <details>
+  <summary>Frontier contents page &amp; keyboard shortcuts</summary>
 
-- vite, react 19, tailwind 4 (tokens in css variables), pnpm, biome and oxlint
-- cmdk for the palette, sonner for toasts, zod at the api boundary
-- stix two text and stix two math for reading, inter for ui, commit mono for code, all through fontsource
-- not in tetrastack: codemirror 6 (with `@replit/codemirror-vim`) because the studio needs a real code editor and the stack lists none. plots are hand-drawn svg, so there is no chart library.
-- typst's html target does the document; rust (axum, rusqlite) does the daemon
+  ![roxy frontier contents page with domain shelves and prerequisite rails](docs/screenshots/frontier.png)
 
-## Build & Run
+  | key | action |
+  | --- | --- |
+  | `l` / `p` / `e` | toggle lab, papers, or source/widget editor (`esc` or `⌘\` closes) |
+  | `i` / `r` | focus open editor / run `lab.py` checks |
+  | `a` / `c` | send to attached OpenCode chat / switch attached session |
+  | `n` `N` / `s` / `t` | step spoiler folds / set mastery status / flip page ↔ board |
+  | `g f` / `ctrl K` | frontier / command palette |
+
+  </details>
+
+## Install
+
+Requires [Typst](https://typst.app) (`>= 0.15`) and [`uv`](https://docs.astral.sh/uv/) on `PATH`.
 
 ```sh
-./scripts/check
-cargo build --release --bin roxy --bin roxyd
-roxy init --workspace ~/study
-roxyd &
-roxy app          # chromeless desktop window (or `roxy open` for browser)
+# macOS (Apple Silicon)
+curl -fsSL https://github.com/Tetraslam/roxy/releases/download/v0.1.0/roxy-v0.1.0-aarch64-apple-darwin.tar.gz | tar -xz
+mkdir -p ~/.local/bin && install -m 755 roxy-v0.1.0-aarch64-apple-darwin/roxy roxy-v0.1.0-aarch64-apple-darwin/roxyd ~/.local/bin/
+
+# Linux (x86_64)
+curl -fsSL https://github.com/Tetraslam/roxy/releases/download/v0.1.0/roxy-v0.1.0-x86_64-unknown-linux-gnu.tar.gz | tar -xz
+mkdir -p ~/.local/bin && install -m 755 roxy-v0.1.0-x86_64-unknown-linux-gnu/roxy roxy-v0.1.0-x86_64-unknown-linux-gnu/roxyd ~/.local/bin/
 ```
+
+```sh
+roxy init --workspace ~/study && roxyd &
+roxy app        # chromeless desktop window (or `roxy open` for browser)
+```
+
+## Plain-file contract
+
+```
+~/study/
+  frontier.toml                           # tracks + domain shelves
+  lib/roxy.typ                            # shared Typst HTML + PDF monograph library
+  units/<track>/<slug>/
+    unit.toml  notes.typ  lab.py          # metadata, monograph, verification checks
+    attempts/  widgets/  sources/         # your proofs, json/html widgets, arXiv PDFs + TeX
+```
+
+<details>
+<summary>Build from source &amp; spec</summary>
+
+```sh
+git clone https://github.com/Tetraslam/roxy.git && cd roxy
+(cd web && pnpm install && pnpm run build)
+cargo build --release --bin roxy --bin roxyd
+```
+
+Full API contract and design brief: [SPEC.md](SPEC.md) · [BRIEF.md](BRIEF.md). License: [MIT](LICENSE).
+
+</details>
