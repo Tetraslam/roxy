@@ -6,7 +6,7 @@ import { useTheme } from "./lib/prefs"
 import { connectEvents, keys, useQuery } from "./lib/query"
 import { useRoute } from "./lib/router"
 import { Palette } from "./ui/Palette"
-import { palette } from "./ui/palette"
+import { palette } from "./ui/paletteStore"
 import { FrontierView } from "./views/FrontierView"
 import { UnitView } from "./views/UnitView"
 

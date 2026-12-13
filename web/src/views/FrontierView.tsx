@@ -6,7 +6,7 @@ import { keys, prefetch } from "../lib/query"
 import { go, hrefFor } from "../lib/router"
 import { flipTheme } from "../ui/actions"
 import { Kbd, MasteryMark } from "../ui/bits"
-import { palette } from "../ui/palette"
+import { palette } from "../ui/paletteStore"
 
 const ROW = 60
 

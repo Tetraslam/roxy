@@ -11,7 +11,7 @@ import { duration, useAgo } from "../lib/time"
 import { flipTheme } from "../ui/actions"
 import { Kbd, MasteryMark, MOD } from "../ui/bits"
 import { CheckList } from "../ui/CheckList"
-import { palette } from "../ui/palette"
+import { palette } from "../ui/paletteStore"
 import { WidgetFigure } from "../widgets/WidgetFigure"
 
 // The editors are the heavy part; they load after the page and stay warm.

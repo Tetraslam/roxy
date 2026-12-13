@@ -8,7 +8,7 @@ import { go, type Pane, setPane, useRoute } from "../lib/router"
 import { runLab } from "../lib/session"
 import { ask, flipTheme, MODES, setStatus } from "./actions"
 import { Kbd, MasteryMark, MOD } from "./bits"
-import { palette, usePalette } from "./palette"
+import { palette, usePalette } from "./paletteStore"
 
 const PANE_ITEMS: { pane: Pane; label: string; key: string }[] = [
   { pane: "lab", label: "open lab & checks", key: "l" },
